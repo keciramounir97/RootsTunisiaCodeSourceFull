@@ -128,6 +128,7 @@ const AdminSourcesArchivesContent = lazy(() => import("./admin/pages/AdminSource
 const SiteImagePlaceholders = lazy(() => import("./admin/pages/SiteImagePlaceholders"));
 const Diaporama = lazy(() => import("./admin/pages/Diaporama"));
 const EmailTemplates = lazy(() => import("./admin/pages/EmailTemplates"));
+const SocialCredentials = lazy(() => import("./admin/pages/SocialCredentials"));
 const DownloadRequests = lazy(() => import("./admin/pages/DownloadRequests"));
 const AdminArticles = lazy(() => import("./admin/pages/Articles"));
 /** Pages where WhatsApp button should appear */
@@ -767,6 +768,16 @@ function AppRoutes() {
             <Suspense fallback={<AdminLoadingFallback />}>
               <ProtectedRoute roles={[3]}>
                 <EmailTemplates />
+              </ProtectedRoute>
+            </Suspense>
+          }
+        />
+        <Route
+          path="social-credentials"
+          element={
+            <Suspense fallback={<AdminLoadingFallback />}>
+              <ProtectedRoute roles={[3]}>
+                <SocialCredentials />
               </ProtectedRoute>
             </Suspense>
           }

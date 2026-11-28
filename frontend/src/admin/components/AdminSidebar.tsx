@@ -38,6 +38,7 @@ import {
   Settings,
   PanelLeftClose,
   LogOut,
+  Lock,
 } from "lucide-react";
 
 interface SidebarLink {
@@ -133,6 +134,7 @@ const CATEGORIES: SidebarCategory[] = [
     links: [
       { to: "/admin/support", labelKey: "contact_support", Icon: HelpCircle },
       { to: "/admin/settings", labelKey: "settings", Icon: Settings },
+      { to: "/admin/social-credentials", labelKey: "social_credentials", Icon: Lock, roles: [3] },
     ],
   },
 ];
@@ -148,6 +150,7 @@ const superAdminOnlyRoutes = [
   "/admin/flagged-payments",
   "/admin/payment-settings",
   "/admin/currencies",
+  "/admin/social-credentials",
   "/admin/legal-content",
   "/admin/content",
   "/admin/home-content",
@@ -193,6 +196,7 @@ const labelFallbacks: Record<string, string> = {
   site_image_placeholders: "Emplacements d'Images (Pages)",
   legal_content: "Contenu Juridique",
   footer_settings: "Paramètres du Pied de Page",
+  social_credentials: "Identifiants Facebook & Instagram",
   users: "Utilisateurs",
   admins_roles: "Administrateurs & Rôles",
   contact_messages: "Messages de Contact",

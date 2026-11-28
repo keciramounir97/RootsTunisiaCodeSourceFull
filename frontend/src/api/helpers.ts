@@ -142,5 +142,20 @@ export const getApiErrorMessage = (error: any, fallback = "Operation failed", ov
     return overrides.network || "Network error. Please try again.";
   }
 
-  return serverMessage || fallback;
+  const sanitize = (msg?: string) => {
+    if (!msg) return "";
+    const text = String(msg).trim();
+    if (!text) return "";
+    if (
+      /at\s+\S+\s+\(/.test(text) ||
+      /Request failed with status code/i.test(text) ||
+      /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|AxiosError|NestJS|TypeError:/i.test(text) ||
+      text.length > 280
+    ) {
+      return "";
+    }
+    return text;
+  };
+
+  return sanitize(serverMessage) || fallback;
 };

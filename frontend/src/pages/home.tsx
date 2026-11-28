@@ -386,9 +386,23 @@ export default function Home() {
       try {
         const { data } = await api.get("/banner-slides");
         const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-        if (list.length > 0) {
+        const blocked = /soukboudouaou|souk[\s_-]?boudouaou/i;
+        const filtered = list.filter((row: any) => {
+          const hay = [
+            row.title,
+            row.caption,
+            row.imagePath,
+            row.image_path,
+            row.imageUrl,
+            row.image_url,
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return !blocked.test(hay);
+        });
+        if (filtered.length > 0) {
           setBannerSlides(
-            list.map((row: any, idx: number) => ({
+            filtered.map((row: any, idx: number) => ({
               image: resolveBannerUrl(row.imagePath || row.image_path || row.imageUrl || row.image_url),
               label: String(row.caption || row.title || "").trim(),
               labelKey: slides[idx % slides.length]?.labelKey || "hero_slide_medina",

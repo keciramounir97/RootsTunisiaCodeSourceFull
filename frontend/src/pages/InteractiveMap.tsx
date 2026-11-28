@@ -57,6 +57,7 @@ import {
 import SEO from "../components/SEO";
 import { useTranslation } from "../context/TranslationContext";
 import { useAuth } from "../admin/components/AuthContext";
+import { ARCHIVES_DIRECTORY } from "./SourcesAndArchives";
 import {
   governorates,
   regionDossiers,
@@ -2781,6 +2782,47 @@ export default function InteractiveMap() {
                           </p>
                         </div>
                       ))}
+                    </div>
+
+                    <div className="rounded-xl border border-[var(--gold)]/25 bg-[var(--background)]/60 p-3 space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-bold text-[var(--gold)]">
+                        <ExternalLink className="h-4 w-4" />
+                        <span>{t("map_sources_links_title", "Liens officiels des dépôts (Sources & Archives)")}</span>
+                      </div>
+                      <p className="text-[11px] text-[var(--muted-foreground)]">
+                        {t(
+                          "map_sources_links_intro",
+                          "Accédez directement aux portails listés sur la page Sources & Archives :",
+                        )}
+                      </p>
+                      <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                        {ARCHIVES_DIRECTORY.slice(0, 12).map((archive) => (
+                          <a
+                            key={archive.id}
+                            href={archive.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-start gap-2 p-2 rounded-lg border border-[var(--gold)]/15 bg-[var(--background)]/80 hover:border-[var(--gold)]/40 transition-colors"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[var(--gold)]" />
+                            <span className="min-w-0">
+                              <span className="block text-[11px] font-bold text-[var(--foreground)] leading-snug">
+                                {archive.name}
+                              </span>
+                              <span className="block text-[10px] text-[var(--muted-foreground)] truncate">
+                                {archive.badge}
+                              </span>
+                            </span>
+                          </a>
+                        ))}
+                      </div>
+                      <Link
+                        to="/sources"
+                        className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--gold)] hover:underline"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                        {t("map_sources_see_all", "Voir toutes les sources")}
+                      </Link>
                     </div>
                   </div>
                 )}

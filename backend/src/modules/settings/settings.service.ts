@@ -13,6 +13,7 @@ import {
 } from "../../common/utils/file.utils";
 import * as fs from "fs";
 import * as path from "path";
+import * as crypto from "crypto";
 import { imageSize } from "image-size";
 
 type SettingsShape = {
@@ -193,7 +194,116 @@ export class SettingsService implements OnModuleInit {
       query = query.andWhere({ is_active: true });
     }
     const rows = await query;
-    return (rows || []).map((row: any) => this.formatBannerSlide(row));
+    const blocked = /soukboudouaou|souk[\s_-]?boudouaou/i;
+    return (rows || [])
+      .map((row: any) => this.formatBannerSlide(row))
+      .filter((slide: any) => {
+        const hay = [slide.title, slide.caption, slide.imagePath]
+          .filter(Boolean)
+          .join(" ");
+        return !blocked.test(hay);
+      });
+  }
+
+  private getSocialCredentialsSecret() {
+    return (
+      process.env.SOCIAL_CREDENTIALS_KEY ||
+      process.env.JWT_SECRET ||
+      "roots-social-credentials-fallback"
+    );
+  }
+
+  private encryptSecret(plain: string) {
+    const key = crypto.createHash("sha256").update(this.getSocialCredentialsSecret()).digest();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+    const enc = Buffer.concat([cipher.update(String(plain || ""), "utf8"), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `v1:${iv.toString("base64")}:${tag.toString("base64")}:${enc.toString("base64")}`;
+  }
+
+  private decryptSecret(payload: string) {
+    if (!payload) return "";
+    if (!String(payload).startsWith("v1:")) return String(payload);
+    const [, ivB64, tagB64, dataB64] = String(payload).split(":");
+    const key = crypto.createHash("sha256").update(this.getSocialCredentialsSecret()).digest();
+    const decipher = crypto.createDecipheriv(
+      "aes-256-gcm",
+      key,
+      Buffer.from(ivB64, "base64"),
+    );
+    decipher.setAuthTag(Buffer.from(tagB64, "base64"));
+    const dec = Buffer.concat([
+      decipher.update(Buffer.from(dataB64, "base64")),
+      decipher.final(),
+    ]);
+    return dec.toString("utf8");
+  }
+
+  async getSocialCredentials() {
+    await this.ensureSettingsSchema();
+    const raw = await this.readSetting("social_credentials_v1", "{}");
+    let parsed: any = {};
+    try {
+      parsed = JSON.parse(raw || "{}") || {};
+    } catch {
+      parsed = {};
+    }
+    const facebook = parsed.facebook || {};
+    const instagram = parsed.instagram || {};
+    return {
+      facebook: {
+        username: facebook.username || "",
+        password: this.decryptSecret(facebook.passwordEnc || facebook.password || ""),
+        notes: facebook.notes || "",
+        updatedAt: facebook.updatedAt || null,
+      },
+      instagram: {
+        username: instagram.username || "",
+        password: this.decryptSecret(instagram.passwordEnc || instagram.password || ""),
+        notes: instagram.notes || "",
+        updatedAt: instagram.updatedAt || null,
+      },
+    };
+  }
+
+  async updateSocialCredentials(
+    data: {
+      facebook?: { username?: string; password?: string; notes?: string };
+      instagram?: { username?: string; password?: string; notes?: string };
+    },
+    actorId: number,
+  ) {
+    const current = await this.getSocialCredentials();
+    const next = {
+      facebook: {
+        username: data.facebook?.username ?? current.facebook.username,
+        passwordEnc: this.encryptSecret(
+          data.facebook?.password !== undefined
+            ? data.facebook.password
+            : current.facebook.password,
+        ),
+        notes: data.facebook?.notes ?? current.facebook.notes,
+        updatedAt: new Date().toISOString(),
+      },
+      instagram: {
+        username: data.instagram?.username ?? current.instagram.username,
+        passwordEnc: this.encryptSecret(
+          data.instagram?.password !== undefined
+            ? data.instagram.password
+            : current.instagram.password,
+        ),
+        notes: data.instagram?.notes ?? current.instagram.notes,
+        updatedAt: new Date().toISOString(),
+      },
+    };
+    await this.writeSetting("social_credentials_v1", JSON.stringify(next));
+    await this.activityService.log(
+      actorId,
+      "settings",
+      "Updated social media credentials vault",
+    );
+    return this.getSocialCredentials();
   }
 
   /**

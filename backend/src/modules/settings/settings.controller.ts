@@ -70,6 +70,18 @@ export class SettingsController {
   updatePaymentSettings(@Body() body: any, @Request() req) {
     return this.settingsService.updatePaymentSettings(body, req.user.id);
   }
+
+  @Get("social-credentials")
+  @Roles("super_admin")
+  getSocialCredentials() {
+    return this.settingsService.getSocialCredentials();
+  }
+
+  @Put("social-credentials")
+  @Roles("super_admin")
+  updateSocialCredentials(@Body() body: any, @Request() req) {
+    return this.settingsService.updateSocialCredentials(body, req.user.id);
+  }
 }
 
 @Controller("site-images")
