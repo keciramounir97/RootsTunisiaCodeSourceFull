@@ -1,6 +1,18 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Copy, Eye, EyeOff, Instagram, Loader2, Lock, Save } from "lucide-react";
+import {
+  Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Instagram,
+  LayoutDashboard,
+  Loader2,
+  Lock,
+  Save,
+  Share2,
+} from "lucide-react";
 import { api } from "../../api/client";
 import { useTranslation } from "../../context/TranslationContext";
 import { useAuth } from "../components/AuthContext";
@@ -8,6 +20,7 @@ import { useAuth } from "../components/AuthContext";
 type AccountCreds = {
   username: string;
   password: string;
+  pageUrl: string;
   notes: string;
   updatedAt?: string | null;
 };
@@ -18,9 +31,17 @@ type Vault = {
 };
 
 const emptyVault: Vault = {
-  facebook: { username: "", password: "", notes: "", updatedAt: null },
-  instagram: { username: "", password: "", notes: "", updatedAt: null },
+  facebook: { username: "", password: "", pageUrl: "", notes: "", updatedAt: null },
+  instagram: { username: "", password: "", pageUrl: "", notes: "", updatedAt: null },
 };
+
+function FacebookGlyph({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden>
+      <path d="M22 12.07C22 6.48 17.52 2 11.93 2S1.86 6.48 1.86 12.07c0 5.02 3.66 9.18 8.44 9.93v-7.03H7.9v-2.9h2.4V9.41c0-2.37 1.4-3.68 3.55-3.68 1.03 0 2.1.18 2.1.18v2.32h-1.18c-1.17 0-1.53.73-1.53 1.48v1.78h2.61l-.42 2.9h-2.19V22c4.78-.75 8.44-4.91 8.44-9.93z" />
+    </svg>
+  );
+}
 
 export default function SocialCredentials() {
   const { t } = useTranslation();
@@ -50,12 +71,14 @@ export default function SocialCredentials() {
           facebook: {
             username: payload.facebook?.username || "",
             password: payload.facebook?.password || "",
+            pageUrl: payload.facebook?.pageUrl || "",
             notes: payload.facebook?.notes || "",
             updatedAt: payload.facebook?.updatedAt || null,
           },
           instagram: {
             username: payload.instagram?.username || "",
             password: payload.instagram?.password || "",
+            pageUrl: payload.instagram?.pageUrl || "",
             notes: payload.instagram?.notes || "",
             updatedAt: payload.instagram?.updatedAt || null,
           },
@@ -85,11 +108,13 @@ export default function SocialCredentials() {
         facebook: {
           username: vault.facebook.username,
           password: vault.facebook.password,
+          pageUrl: vault.facebook.pageUrl,
           notes: vault.facebook.notes,
         },
         instagram: {
           username: vault.instagram.username,
           password: vault.instagram.password,
+          pageUrl: vault.instagram.pageUrl,
           notes: vault.instagram.notes,
         },
       });
@@ -98,12 +123,14 @@ export default function SocialCredentials() {
         facebook: {
           username: payload.facebook?.username || vault.facebook.username,
           password: payload.facebook?.password || vault.facebook.password,
+          pageUrl: payload.facebook?.pageUrl || vault.facebook.pageUrl,
           notes: payload.facebook?.notes || vault.facebook.notes,
           updatedAt: payload.facebook?.updatedAt || null,
         },
         instagram: {
           username: payload.instagram?.username || vault.instagram.username,
           password: payload.instagram?.password || vault.instagram.password,
+          pageUrl: payload.instagram?.pageUrl || vault.instagram.pageUrl,
           notes: payload.instagram?.notes || vault.instagram.notes,
           updatedAt: payload.instagram?.updatedAt || null,
         },
@@ -136,18 +163,29 @@ export default function SocialCredentials() {
   }
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-4xl">
-      <div className="space-y-1">
-        <h1 className="font-display text-2xl font-bold flex items-center gap-2">
-          <Lock className="h-6 w-6 text-[var(--gold)]" />
-          {t("social_credentials_title", "Facebook & Instagram Vault")}
-        </h1>
-        <p className="text-sm text-[var(--muted-foreground)]">
-          {t(
-            "social_credentials_desc",
-            "Save and view Facebook and Instagram account credentials (Super Admin only).",
-          )}
-        </p>
+    <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto">
+      <div className="rounded-2xl border border-[var(--gold)]/30 bg-gradient-to-br from-[var(--gold)]/10 via-[var(--background)] to-[var(--background)] p-5 sm:p-6 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1.5">
+            <h1 className="font-display text-2xl font-bold flex items-center gap-2">
+              <Lock className="h-6 w-6 text-[var(--gold)]" />
+              {t("social_credentials_title", "Facebook & Instagram Vault")}
+            </h1>
+            <p className="text-sm text-[var(--muted-foreground)] max-w-2xl">
+              {t(
+                "social_credentials_desc",
+                "Save login credentials and public page URLs. Members see the pages on their social dashboard.",
+              )}
+            </p>
+          </div>
+          <Link
+            to="/admin/social-hub"
+            className="btn-base btn-outline-ink inline-flex items-center gap-2 text-xs font-bold"
+          >
+            <LayoutDashboard className="h-3.5 w-3.5" />
+            {t("social_hub_open", "Open member social hub")}
+          </Link>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -156,9 +194,11 @@ export default function SocialCredentials() {
             {
               key: "facebook" as const,
               title: "Facebook",
-              Icon: Lock,
+              Icon: FacebookGlyph,
               show: showFbPass,
               setShow: setShowFbPass,
+              accent: "from-[#1877F2]/15 to-transparent border-[#1877F2]/35",
+              iconColor: "text-[#1877F2]",
             },
             {
               key: "instagram" as const,
@@ -166,17 +206,52 @@ export default function SocialCredentials() {
               Icon: Instagram,
               show: showIgPass,
               setShow: setShowIgPass,
+              accent: "from-[#E1306C]/15 to-transparent border-[#E1306C]/35",
+              iconColor: "text-[#E1306C]",
             },
           ] as const
-        ).map(({ key, title, Icon, show, setShow }) => (
+        ).map(({ key, title, Icon, show, setShow, accent, iconColor }) => (
           <section
             key={key}
-            className="rounded-xl border border-[var(--gold)]/25 bg-[var(--background)]/70 p-4 space-y-3"
+            className={`rounded-2xl border bg-gradient-to-b ${accent} bg-[var(--background)]/80 p-4 sm:p-5 space-y-3 shadow-sm`}
           >
-            <div className="flex items-center gap-2 text-sm font-bold text-[var(--gold)]">
-              <Icon className="h-4 w-4" />
+            <div className={`flex items-center gap-2 text-sm font-bold ${iconColor}`}>
+              <Icon className="h-5 w-5" />
               {title}
             </div>
+
+            <label className="block space-y-1 text-xs">
+              <span>{t("social_credentials_page_url", "Public page URL")}</span>
+              <div className="flex gap-2">
+                <input
+                  className="input-base flex-1"
+                  value={vault[key].pageUrl}
+                  placeholder={
+                    key === "facebook"
+                      ? "https://www.facebook.com/your-page"
+                      : "https://www.instagram.com/your-account"
+                  }
+                  onChange={(e) =>
+                    setVault((prev) => ({
+                      ...prev,
+                      [key]: { ...prev[key], pageUrl: e.target.value },
+                    }))
+                  }
+                  autoComplete="off"
+                />
+                {vault[key].pageUrl ? (
+                  <a
+                    href={vault[key].pageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-base btn-outline-ink px-2"
+                    title={t("social_hub_visit", "Visit page")}
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </a>
+                ) : null}
+              </div>
+            </label>
 
             <label className="block space-y-1 text-xs">
               <span>{t("social_credentials_username", "Username / email")}</span>
@@ -264,15 +339,24 @@ export default function SocialCredentials() {
         ))}
       </div>
 
-      <button
-        type="button"
-        className="btn-base btn-gold inline-flex items-center gap-2"
-        onClick={save}
-        disabled={saving}
-      >
-        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-        {t("social_credentials_save", "Save credentials")}
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className="btn-base btn-gold inline-flex items-center gap-2"
+          onClick={save}
+          disabled={saving}
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          {t("social_credentials_save", "Save credentials")}
+        </button>
+        <p className="text-xs text-[var(--muted-foreground)] inline-flex items-center gap-1.5">
+          <Share2 className="h-3.5 w-3.5" />
+          {t(
+            "social_credentials_sync_hint",
+            "Page URLs appear on the member Social Hub and dashboard.",
+          )}
+        </p>
+      </div>
     </div>
   );
 }

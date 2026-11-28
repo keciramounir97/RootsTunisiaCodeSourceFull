@@ -39,6 +39,7 @@ import {
   PanelLeftClose,
   LogOut,
   Lock,
+  Share2,
 } from "lucide-react";
 
 interface SidebarLink {
@@ -62,6 +63,7 @@ const CATEGORIES: SidebarCategory[] = [
     titleKey: "admin_cat_overview",
     links: [
       { to: "/admin", end: true, labelKey: "dashboard", Icon: LayoutDashboard },
+      { to: "/admin/social-hub", labelKey: "social_hub", Icon: Share2 },
       { to: "/admin/usage", labelKey: "usage_quotas", Icon: Gauge },
       { to: "/admin/live-analytics", labelKey: "live_analytics", Icon: Radio },
       { to: "/admin/activity", labelKey: "activity", Icon: Activity },
@@ -197,6 +199,7 @@ const labelFallbacks: Record<string, string> = {
   legal_content: "Contenu Juridique",
   footer_settings: "Paramètres du Pied de Page",
   social_credentials: "Identifiants Facebook & Instagram",
+  social_hub: "Réseaux Sociaux",
   users: "Utilisateurs",
   admins_roles: "Administrateurs & Rôles",
   contact_messages: "Messages de Contact",

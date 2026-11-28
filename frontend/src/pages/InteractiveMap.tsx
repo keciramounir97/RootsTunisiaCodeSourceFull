@@ -2795,14 +2795,15 @@ export default function InteractiveMap() {
                           "Accédez directement aux portails listés sur la page Sources & Archives :",
                         )}
                       </p>
-                      <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                        {ARCHIVES_DIRECTORY.slice(0, 12).map((archive) => (
+                      <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                        {ARCHIVES_DIRECTORY.slice(0, 16).map((archive) => (
                           <a
                             key={archive.id}
                             href={archive.link}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-start gap-2 p-2 rounded-lg border border-[var(--gold)]/15 bg-[var(--background)]/80 hover:border-[var(--gold)]/40 transition-colors"
+                            title={t("map_sources_open_link", "Ouvrir dans un nouvel onglet")}
+                            className="flex items-start gap-2 p-2.5 rounded-lg border border-[var(--gold)]/15 bg-[var(--background)]/80 hover:border-[var(--gold)]/45 hover:bg-[var(--gold)]/5 transition-colors"
                           >
                             <ExternalLink className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[var(--gold)]" />
                             <span className="min-w-0">
@@ -2811,6 +2812,10 @@ export default function InteractiveMap() {
                               </span>
                               <span className="block text-[10px] text-[var(--muted-foreground)] truncate">
                                 {archive.badge}
+                              </span>
+                              <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--gold)]">
+                                {t("map_sources_visit", "Visiter l'archive")}
+                                <ExternalLink className="h-3 w-3" />
                               </span>
                             </span>
                           </a>

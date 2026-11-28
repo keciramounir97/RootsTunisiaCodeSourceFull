@@ -5,6 +5,7 @@ import {
     AdminSiteImagesController,
     PublicBannerSlidesController,
     PublicSiteImagesController,
+    PublicSocialPagesController,
     SettingsController,
 } from './settings.controller';
 import { SettingsService } from './settings.service';
@@ -14,6 +15,7 @@ import { SettingsService } from './settings.service';
     controllers: [
         SettingsController,
         PublicSiteImagesController,
+        PublicSocialPagesController,
         AdminSiteImagesController,
         PublicBannerSlidesController,
         AdminBannerSlidesController,

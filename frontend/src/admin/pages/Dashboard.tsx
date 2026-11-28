@@ -21,6 +21,9 @@ import {
   ListChecks,
   StickyNote,
   MessageSquare,
+  Share2,
+  ExternalLink,
+  Instagram,
 } from "lucide-react";
 import { fetchStats, fetchRecentActivity } from "../utils/api";
 import { formatDate } from "../utils/helpers";
@@ -89,11 +92,25 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [loggingEnabled, setLoggingEnabled] = useState(true);
   const [togglingLog, setTogglingLog] = useState(false);
+  const [socialPages, setSocialPages] = useState<{ facebook?: string; instagram?: string }>({});
 
   useEffect(() => {
     api.get("/my/activity-settings").then((res) => {
       setLoggingEnabled(res.data?.enabled !== false);
     }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    api
+      .get("/social-pages")
+      .then((res) => {
+        const payload = res.data?.data || res.data || {};
+        setSocialPages({
+          facebook: payload.facebook?.pageUrl || "",
+          instagram: payload.instagram?.pageUrl || "",
+        });
+      })
+      .catch(() => {});
   }, []);
 
   const handleToggleLogging = async () => {
@@ -352,6 +369,76 @@ export default function Dashboard() {
         {cards.map((card) => (
           <StatCard key={card.title} {...card} />
         ))}
+      </section>
+
+      <section className="rounded-2xl border border-[var(--gold)]/25 bg-[var(--background)]/70 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-bold inline-flex items-center gap-2">
+              <Share2 className="w-5 h-5 text-[var(--gold)]" />
+              {t("social_hub_title", "Your Social Hub")}
+            </h2>
+            <p className="text-xs text-[var(--muted-foreground)]">
+              {t(
+                "social_hub_dashboard_hint",
+                "Open the official Facebook and Instagram pages in a new window.",
+              )}
+            </p>
+          </div>
+          <Link to="/admin/social-hub" className="roots-cta-secondary text-xs inline-flex items-center gap-1.5">
+            <Share2 className="w-3.5 h-3.5" />
+            {t("social_hub_open", "Open social hub")}
+          </Link>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <a
+            href={socialPages.facebook || undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              if (!socialPages.facebook) e.preventDefault();
+            }}
+            className={`rounded-xl border p-4 flex items-center justify-between gap-3 transition-colors ${
+              socialPages.facebook
+                ? "border-[#1877F2]/35 hover:bg-[#1877F2]/10"
+                : "border-[var(--border-color)] opacity-60 pointer-events-none"
+            }`}
+          >
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-[#1877F2]">Facebook</div>
+              <div className="text-[11px] text-[var(--muted-foreground)] truncate">
+                {socialPages.facebook ||
+                  t("social_hub_not_configured", "Not configured yet")}
+              </div>
+            </div>
+            <ExternalLink className="w-4 h-4 text-[#1877F2] shrink-0" />
+          </a>
+          <a
+            href={socialPages.instagram || undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              if (!socialPages.instagram) e.preventDefault();
+            }}
+            className={`rounded-xl border p-4 flex items-center justify-between gap-3 transition-colors ${
+              socialPages.instagram
+                ? "border-[#E1306C]/35 hover:bg-[#E1306C]/10"
+                : "border-[var(--border-color)] opacity-60 pointer-events-none"
+            }`}
+          >
+            <div className="min-w-0 flex items-center gap-2">
+              <Instagram className="w-4 h-4 text-[#E1306C] shrink-0" />
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-[#E1306C]">Instagram</div>
+                <div className="text-[11px] text-[var(--muted-foreground)] truncate">
+                  {socialPages.instagram ||
+                    t("social_hub_not_configured", "Not configured yet")}
+                </div>
+              </div>
+            </div>
+            <ExternalLink className="w-4 h-4 text-[#E1306C] shrink-0" />
+          </a>
+        </div>
       </section>
 
       {/* Quotas & Tier Usage Summary Widget */}

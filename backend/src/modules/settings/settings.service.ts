@@ -240,6 +240,14 @@ export class SettingsService implements OnModuleInit {
     return dec.toString("utf8");
   }
 
+  private normalizePageUrl(raw?: string | null) {
+    const trimmed = String(raw || "").trim();
+    if (!trimmed) return "";
+    if (/^(?:javascript|vbscript|data):/i.test(trimmed)) return "";
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return `https://${trimmed.replace(/^\/+/, "")}`;
+  }
+
   async getSocialCredentials() {
     await this.ensureSettingsSchema();
     const raw = await this.readSetting("social_credentials_v1", "{}");
@@ -255,22 +263,48 @@ export class SettingsService implements OnModuleInit {
       facebook: {
         username: facebook.username || "",
         password: this.decryptSecret(facebook.passwordEnc || facebook.password || ""),
+        pageUrl: this.normalizePageUrl(facebook.pageUrl || facebook.url || ""),
         notes: facebook.notes || "",
         updatedAt: facebook.updatedAt || null,
       },
       instagram: {
         username: instagram.username || "",
         password: this.decryptSecret(instagram.passwordEnc || instagram.password || ""),
+        pageUrl: this.normalizePageUrl(instagram.pageUrl || instagram.url || ""),
         notes: instagram.notes || "",
         updatedAt: instagram.updatedAt || null,
       },
     };
   }
 
+  async getPublicSocialPages() {
+    const vault = await this.getSocialCredentials();
+    return {
+      facebook: {
+        pageUrl: vault.facebook.pageUrl || "",
+        label: "Facebook",
+      },
+      instagram: {
+        pageUrl: vault.instagram.pageUrl || "",
+        label: "Instagram",
+      },
+    };
+  }
+
   async updateSocialCredentials(
     data: {
-      facebook?: { username?: string; password?: string; notes?: string };
-      instagram?: { username?: string; password?: string; notes?: string };
+      facebook?: {
+        username?: string;
+        password?: string;
+        pageUrl?: string;
+        notes?: string;
+      };
+      instagram?: {
+        username?: string;
+        password?: string;
+        pageUrl?: string;
+        notes?: string;
+      };
     },
     actorId: number,
   ) {
@@ -283,6 +317,11 @@ export class SettingsService implements OnModuleInit {
             ? data.facebook.password
             : current.facebook.password,
         ),
+        pageUrl: this.normalizePageUrl(
+          data.facebook?.pageUrl !== undefined
+            ? data.facebook.pageUrl
+            : current.facebook.pageUrl,
+        ),
         notes: data.facebook?.notes ?? current.facebook.notes,
         updatedAt: new Date().toISOString(),
       },
@@ -292,6 +331,11 @@ export class SettingsService implements OnModuleInit {
           data.instagram?.password !== undefined
             ? data.instagram.password
             : current.instagram.password,
+        ),
+        pageUrl: this.normalizePageUrl(
+          data.instagram?.pageUrl !== undefined
+            ? data.instagram.pageUrl
+            : current.instagram.pageUrl,
         ),
         notes: data.instagram?.notes ?? current.instagram.notes,
         updatedAt: new Date().toISOString(),

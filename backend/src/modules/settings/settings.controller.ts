@@ -84,6 +84,16 @@ export class SettingsController {
   }
 }
 
+@Controller("social-pages")
+export class PublicSocialPagesController {
+  constructor(private readonly settingsService: SettingsService) {}
+
+  @Get()
+  getSocialPages() {
+    return this.settingsService.getPublicSocialPages();
+  }
+}
+
 @Controller("site-images")
 export class PublicSiteImagesController {
   constructor(private readonly settingsService: SettingsService) {}
