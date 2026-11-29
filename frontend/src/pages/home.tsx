@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   History,
@@ -40,10 +40,12 @@ import sidiBouSaid from "../assets/slider-sidibousaid.jpg";
 import kairouan from "../assets/slider-kairouan.jpg";
 import medina from "../assets/medina-tunis.jpg";
 import { Section, SectionHeading } from "../components/site/Primitives";
-import TunisiaGovernoratesMap from "../components/TunisiaGovernoratesMap";
-import PeriodsInfiniteMarquee from "../components/PeriodsInfiniteMarquee";
-import SourcesInfiniteMarquee from "../components/SourcesInfiniteMarquee";
+import LazyWhenVisible from "../components/LazyWhenVisible";
 import SEO from "../components/SEO";
+
+const TunisiaGovernoratesMap = lazy(() => import("../components/TunisiaGovernoratesMap"));
+const PeriodsInfiniteMarquee = lazy(() => import("../components/PeriodsInfiniteMarquee"));
+const SourcesInfiniteMarquee = lazy(() => import("../components/SourcesInfiniteMarquee"));
 import { useTranslation } from "../context/TranslationContext";
 import { api } from "../api/client";
 import { useSiteContent } from "../hooks/useSiteContent";
@@ -728,21 +730,27 @@ export default function Home() {
       {/* ========================================================================= */}
       <section className="w-full px-4 pt-4 sm:px-6 lg:px-8">
         <div className="frame-gold relative mx-auto w-full max-w-[var(--content-max)] overflow-hidden rounded-md min-h-[460px] sm:min-h-[540px] lg:min-h-[600px] flex items-center justify-center">
-          {activeSlides.map((s, i) => (
-            <img
-              key={s.labelKey || s.image || i}
-              src={s.image}
-              alt={s.labelKey ? t(s.labelKey) : s.label || "Roots Tunisia"}
-              width={1600}
-              height={1000}
-              decoding="async"
-              loading={i === 0 ? "eager" : "lazy"}
-              fetchPriority={i === active || i === 0 ? "high" : "low"}
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-                i === active ? "opacity-100" : "opacity-0"
-              }`}
-            />
-          ))}
+          {activeSlides.map((s, i) => {
+            const isActive = i === active;
+            const isNext = i === (active + 1) % Math.max(activeSlides.length, 1);
+            // Only mount active + next slides to avoid downloading every hero JPG up front.
+            if (!isActive && !isNext) return null;
+            return (
+              <img
+                key={s.labelKey || s.image || i}
+                src={s.image}
+                alt={s.labelKey ? t(s.labelKey) : s.label || "Roots Tunisia"}
+                width={1600}
+                height={1000}
+                decoding="async"
+                loading={isActive ? "eager" : "lazy"}
+                fetchPriority={isActive ? "high" : "low"}
+                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
+                  isActive ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            );
+          })}
           <div className="hero-scrim absolute inset-0" />
 
           {/* Prev / Next Slide Controls */}
@@ -879,18 +887,24 @@ export default function Home() {
       {/* 4. INTERACTIVE MAP SECTION RESTORED (ATLAS DES 24 GOUVERNORATS)           */}
       {/* ========================================================================= */}
       <Section id="atlas-map" className="bg-[var(--secondary)]/30">
-        <TunisiaGovernoratesMap hideHeaderBanners={true} />
+        <LazyWhenVisible minHeight={520} fallback={<div className="h-[520px] animate-pulse rounded-md bg-[var(--secondary)]/40" />}>
+          <TunisiaGovernoratesMap hideHeaderBanners={true} />
+        </LazyWhenVisible>
       </Section>
 
       {/* ========================================================================= */}
       {/* 4.5 CHRONOLOGIE CONTINUE : DÉFILEMENT INFINI X DES 12 PÉRIODES DE TUNISIE */}
       {/* ========================================================================= */}
-      <PeriodsInfiniteMarquee />
+      <LazyWhenVisible minHeight={180}>
+        <PeriodsInfiniteMarquee />
+      </LazyWhenVisible>
 
       {/* ========================================================================= */}
       {/* 4.6 INVENTAIRE CONTINU : DÉFILEMENT INFINI X DES 28 FONDS D'ARCHIVES      */}
       {/* ========================================================================= */}
-      <SourcesInfiniteMarquee />
+      <LazyWhenVisible minHeight={180}>
+        <SourcesInfiniteMarquee />
+      </LazyWhenVisible>
 
       {/* ========================================================================= */}
       {/* 5. SECTION ARBRES GÉNÉALOGIQUES : DÉFILEMENT INFINI DE TOUS LES ARBRES    */}

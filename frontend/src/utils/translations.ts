@@ -1,14 +1,4 @@
-import en from "../locales/en.json";
-import fr from "../locales/fr.json";
-import ar from "../locales/ar.json";
-import es from "../locales/es.json";
-import it from "../locales/it.json";
-import mt from "../locales/mt.json";
-import { SOURCE_FALLBACK_TRANSLATIONS } from "./sourceFallbackTranslations";
-import { AUTO_TRANSLATIONS } from "./generatedTranslations";
-import { englishGeneratedTranslations } from "./englishGeneratedTranslations";
-import { FEATURE_TRANSLATIONS } from "./featureTranslations";
-import { ADDITION_TRANSLATIONS } from "./siteAdditionTranslations";
+import frJson from "../locales/fr.json";
 
 export const SUPPORTED_LOCALES = ["en", "fr", "ar", "es", "it", "mt"] as const;
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
@@ -35,9 +25,10 @@ export const LOCALE_FULL_NAMES: Record<SupportedLocale, string> = {
 
 export const RTL_LOCALES: SupportedLocale[] = ["ar"];
 
-// Filter to ensure only authentic Arabic strings with Arabic characters are retained for 'ar'
-function filterArabic(dict: Record<string, string> = {}): Record<string, string> {
-  const result: Record<string, string> = {};
+type Dict = Record<string, string>;
+
+function filterArabic(dict: Dict = {}): Dict {
+  const result: Dict = {};
   for (const [k, v] of Object.entries(dict)) {
     if (typeof v === "string" && /[\u0600-\u06FF]/.test(v)) {
       result[k] = v;
@@ -46,8 +37,7 @@ function filterArabic(dict: Record<string, string> = {}): Record<string, string>
   return result;
 }
 
-// Fallback dictionary for common UI words when key is missing or fallback passed in English/French
-const AR_FALLBACK_PHRASES: Record<string, string> = {
+const AR_FALLBACK_PHRASES: Dict = {
   home: "الرئيسية",
   dashboard: "لوحة القيادة",
   users: "المستخدمون",
@@ -134,7 +124,7 @@ const AR_FALLBACK_PHRASES: Record<string, string> = {
   members: "الأعضاء",
   sources: "المصادر",
   archives: "الأرشيفات",
-  governorate: "الولاية",
+  governorate: "المحافظة",
   city: "المدينة",
   region: "المنطقة",
   birth: "الولادة",
@@ -154,7 +144,7 @@ const AR_FALLBACK_PHRASES: Record<string, string> = {
   submit: "إرسال",
   confirm: "تأكيد",
   back: "رجوع",
-  next: "التالي",
+  next: "متابعة",
   previous: "السابق",
   continue: "متابعة",
   select: "تحديد",
@@ -189,53 +179,137 @@ const AR_FALLBACK_PHRASES: Record<string, string> = {
   get_started: "ابدأ الآن",
 };
 
-// Merged dictionaries with precedence:
-// Custom JSON locales > FEATURE_TRANSLATIONS > ADDITION_TRANSLATIONS > AUTO_TRANSLATIONS > SOURCE_FALLBACK_TRANSLATIONS > Generated EN
-const dictionaries: Record<SupportedLocale, Record<string, string>> = {
-  en: {
-    ...englishGeneratedTranslations,
-    ...(SOURCE_FALLBACK_TRANSLATIONS.en || {}),
-    ...(AUTO_TRANSLATIONS.en || {}),
-    ...(FEATURE_TRANSLATIONS.en || {}),
-    ...(en as unknown as Record<string, string>),
-    ...(ADDITION_TRANSLATIONS.en || {}),
-  },
-  fr: {
-    ...(SOURCE_FALLBACK_TRANSLATIONS.fr || {}),
-    ...(AUTO_TRANSLATIONS.fr || {}),
-    ...(FEATURE_TRANSLATIONS.fr || {}),
-    ...(fr as unknown as Record<string, string>),
-    ...(ADDITION_TRANSLATIONS.fr || {}),
-  },
-  ar: {
-    ...filterArabic(SOURCE_FALLBACK_TRANSLATIONS.ar),
-    ...filterArabic(AUTO_TRANSLATIONS.ar),
-    ...filterArabic(FEATURE_TRANSLATIONS.ar),
-    ...(ar as unknown as Record<string, string>),
-    ...filterArabic(ADDITION_TRANSLATIONS.ar),
-  },
-  es: {
-    ...(SOURCE_FALLBACK_TRANSLATIONS.es || {}),
-    ...(AUTO_TRANSLATIONS.es || {}),
-    ...(FEATURE_TRANSLATIONS.es || {}),
-    ...(es as unknown as Record<string, string>),
-    ...(ADDITION_TRANSLATIONS.es || {}),
-  },
-  it: {
-    ...(SOURCE_FALLBACK_TRANSLATIONS.it || {}),
-    ...(AUTO_TRANSLATIONS.it || {}),
-    ...(FEATURE_TRANSLATIONS.it || {}),
-    ...(it as unknown as Record<string, string>),
-    ...(ADDITION_TRANSLATIONS.it || {}),
-  },
-  mt: {
-    ...(SOURCE_FALLBACK_TRANSLATIONS.mt || {}),
-    ...(AUTO_TRANSLATIONS.mt || {}),
-    ...(FEATURE_TRANSLATIONS.mt || {}),
-    ...(mt as unknown as Record<string, string>),
-    ...(ADDITION_TRANSLATIONS.mt || {}),
-  },
+type LocaleHelpers = {
+  SOURCE_FALLBACK_TRANSLATIONS: Partial<Record<SupportedLocale, Dict>>;
+  AUTO_TRANSLATIONS: Partial<Record<SupportedLocale, Dict>>;
+  FEATURE_TRANSLATIONS: Partial<Record<SupportedLocale, Dict>>;
+  ADDITION_TRANSLATIONS: Partial<Record<SupportedLocale, Dict>>;
+  englishGeneratedTranslations: Dict;
 };
+
+let helpers: LocaleHelpers | null = null;
+let helpersPromise: Promise<LocaleHelpers> | null = null;
+
+const localeJsonLoaders: Record<SupportedLocale, () => Promise<Dict>> = {
+  fr: async () => frJson as unknown as Dict,
+  en: () => import("../locales/en.json").then((m) => m.default as unknown as Dict),
+  ar: () => import("../locales/ar.json").then((m) => m.default as unknown as Dict),
+  es: () => import("../locales/es.json").then((m) => m.default as unknown as Dict),
+  it: () => import("../locales/it.json").then((m) => m.default as unknown as Dict),
+  mt: () => import("../locales/mt.json").then((m) => m.default as unknown as Dict),
+};
+
+const dictionaries: Partial<Record<SupportedLocale, Dict>> = {
+  // Ship default locale immediately; enrich with helpers asynchronously.
+  fr: { ...(frJson as unknown as Dict) },
+};
+
+const loadedLocales = new Set<SupportedLocale>(["fr"]);
+const loadingLocales = new Map<SupportedLocale, Promise<void>>();
+let helpersMergedIntoFr = false;
+
+async function loadHelpers(): Promise<LocaleHelpers> {
+  if (helpers) return helpers;
+  if (!helpersPromise) {
+    helpersPromise = Promise.all([
+      import("./sourceFallbackTranslations"),
+      import("./generatedTranslations"),
+      import("./featureTranslations"),
+      import("./siteAdditionTranslations"),
+      import("./englishGeneratedTranslations"),
+    ]).then(
+      ([
+        sourceFallback,
+        generated,
+        feature,
+        addition,
+        englishGenerated,
+      ]) => {
+        helpers = {
+          SOURCE_FALLBACK_TRANSLATIONS: sourceFallback.SOURCE_FALLBACK_TRANSLATIONS,
+          AUTO_TRANSLATIONS: generated.AUTO_TRANSLATIONS,
+          FEATURE_TRANSLATIONS: feature.FEATURE_TRANSLATIONS,
+          ADDITION_TRANSLATIONS: addition.ADDITION_TRANSLATIONS,
+          englishGeneratedTranslations: englishGenerated.englishGeneratedTranslations,
+        };
+        return helpers;
+      }
+    );
+  }
+  return helpersPromise;
+}
+
+function mergeLocale(locale: SupportedLocale, json: Dict, h: LocaleHelpers): Dict {
+  if (locale === "ar") {
+    return {
+      ...filterArabic(h.SOURCE_FALLBACK_TRANSLATIONS.ar),
+      ...filterArabic(h.AUTO_TRANSLATIONS.ar),
+      ...filterArabic(h.FEATURE_TRANSLATIONS.ar),
+      ...json,
+      ...filterArabic(h.ADDITION_TRANSLATIONS.ar),
+    };
+  }
+  if (locale === "en") {
+    return {
+      ...h.englishGeneratedTranslations,
+      ...(h.SOURCE_FALLBACK_TRANSLATIONS.en || {}),
+      ...(h.AUTO_TRANSLATIONS.en || {}),
+      ...(h.FEATURE_TRANSLATIONS.en || {}),
+      ...json,
+      ...(h.ADDITION_TRANSLATIONS.en || {}),
+    };
+  }
+  return {
+    ...(h.SOURCE_FALLBACK_TRANSLATIONS[locale] || {}),
+    ...(h.AUTO_TRANSLATIONS[locale] || {}),
+    ...(h.FEATURE_TRANSLATIONS[locale] || {}),
+    ...json,
+    ...(h.ADDITION_TRANSLATIONS[locale] || {}),
+  };
+}
+
+/** Load locale dictionaries on demand (keeps initial JS bundle lean). */
+export async function ensureLocaleLoaded(locale: string): Promise<void> {
+  const normalized = ((locale || DEFAULT_LOCALE).toLowerCase() in localeJsonLoaders
+    ? (locale || DEFAULT_LOCALE).toLowerCase()
+    : DEFAULT_LOCALE) as SupportedLocale;
+
+  const h = await loadHelpers();
+
+  if (!helpersMergedIntoFr) {
+    dictionaries.fr = mergeLocale("fr", frJson as unknown as Dict, h);
+    helpersMergedIntoFr = true;
+    loadedLocales.add("fr");
+  }
+
+  if (normalized === "fr" || (loadedLocales.has(normalized) && dictionaries[normalized])) {
+    return;
+  }
+
+  const existing = loadingLocales.get(normalized);
+  if (existing) {
+    await existing;
+    return;
+  }
+
+  const task = (async () => {
+    const json = await localeJsonLoaders[normalized]();
+    dictionaries[normalized] = mergeLocale(normalized, json, h);
+    loadedLocales.add(normalized);
+  })();
+
+  loadingLocales.set(normalized, task);
+  try {
+    await task;
+  } finally {
+    loadingLocales.delete(normalized);
+  }
+}
+
+/** Warm helpers + default locale in the background after first paint. */
+export function prefetchDefaultLocale(): void {
+  void ensureLocaleLoaded(DEFAULT_LOCALE);
+}
 
 export function isRtlLocale(locale: string): boolean {
   return RTL_LOCALES.includes(locale as SupportedLocale);
@@ -250,45 +324,38 @@ export function tForLocale(locale: string, key: string, fallback?: string): stri
   const normalizedLocale = (locale || DEFAULT_LOCALE).toLowerCase() as SupportedLocale;
   const isAr = normalizedLocale === "ar";
   const dict = dictionaries[normalizedLocale] || dictionaries.fr;
-  
+
   if (dict && dict[key]) {
-    // If Arabic, ensure the resolved value is valid Arabic
     if (!isAr || /[\u0600-\u06FF]/.test(dict[key])) {
       return dict[key];
     }
   }
 
-  const rawFb = SOURCE_FALLBACK_TRANSLATIONS[normalizedLocale];
+  const rawFb = helpers?.SOURCE_FALLBACK_TRANSLATIONS?.[normalizedLocale];
   if (rawFb && rawFb[key]) {
     if (!isAr || /[\u0600-\u06FF]/.test(rawFb[key])) {
       return rawFb[key];
     }
   }
 
-  // If in Arabic mode, NEVER fall back to French or English dictionaries!
   if (isAr) {
-    // 1. Check direct ar.json dictionary first
-    const arDirect = ar as unknown as Record<string, string>;
-    if (arDirect[key] && /[\u0600-\u06FF]/.test(arDirect[key])) {
-      return arDirect[key];
+    const arDict = dictionaries.ar;
+    if (arDict?.[key] && /[\u0600-\u06FF]/.test(arDict[key])) {
+      return arDict[key];
     }
-    // 2. Check fallback argument if it's already in Arabic
     if (fallback !== undefined && /[\u0600-\u06FF]/.test(fallback)) {
       return fallback;
     }
-    // 3. Check fallback phrase map
     if (fallback !== undefined) {
       const lowerFb = fallback.trim().toLowerCase();
       if (AR_FALLBACK_PHRASES[lowerFb]) {
         return AR_FALLBACK_PHRASES[lowerFb];
       }
     }
-    // 4. Check key in phrase map
     const lowerKey = key.replace(/[._]/g, " ").trim().toLowerCase();
     if (AR_FALLBACK_PHRASES[lowerKey]) {
       return AR_FALLBACK_PHRASES[lowerKey];
     }
-    // 5. Try resolving individual words in key
     const parts = lowerKey.split(/\s+/);
     if (parts.length > 1) {
       const translatedParts = parts.map((p) => AR_FALLBACK_PHRASES[p] || p);
@@ -296,15 +363,12 @@ export function tForLocale(locale: string, key: string, fallback?: string): stri
         return translatedParts.join(" ");
       }
     }
-    // 6. If fallback has Arabic text embedded, extract it
     if (fallback !== undefined && /[\u0600-\u06FF]/.test(fallback)) {
       return fallback;
     }
-    // 7. Check if key is a known entity
     return AR_FALLBACK_PHRASES[parts[0]] || "جذور تونس";
   }
 
-  // Fallback to French dictionary then English dictionary for non-Arabic locales
   if (dictionaries.fr && dictionaries.fr[key]) {
     return dictionaries.fr[key];
   }
@@ -313,15 +377,18 @@ export function tForLocale(locale: string, key: string, fallback?: string): stri
     return dictionaries.en[key];
   }
 
-  if (SOURCE_FALLBACK_TRANSLATIONS.en && SOURCE_FALLBACK_TRANSLATIONS.en[key]) {
-    return SOURCE_FALLBACK_TRANSLATIONS.en[key];
+  if (helpers?.SOURCE_FALLBACK_TRANSLATIONS?.en?.[key]) {
+    return helpers.SOURCE_FALLBACK_TRANSLATIONS.en[key];
   }
 
-  // Fallback to provided human-readable string
   if (fallback !== undefined) {
     return fallback;
   }
 
-  // Last fallback: prettified key
   return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function getTranslationsForLocale(locale: string): Record<string, string> {
+  const norm = (locale || DEFAULT_LOCALE).toLowerCase() as SupportedLocale;
+  return dictionaries[norm] || dictionaries.fr || {};
 }

@@ -2,7 +2,9 @@ import { createContext, useContext, useEffect, useMemo, useState, ReactNode } fr
 import {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
+  ensureLocaleLoaded,
   isRtlLocale,
+  prefetchDefaultLocale,
   tForLocale,
 } from "../utils/translations";
 
@@ -52,8 +54,23 @@ export function TranslationProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const [dictVersion, setDictVersion] = useState(0);
   const isRtl = isRtlLocale(locale);
   const dir: "rtl" | "ltr" = isRtl ? "rtl" : "ltr";
+
+  useEffect(() => {
+    prefetchDefaultLocale();
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    ensureLocaleLoaded(locale).then(() => {
+      if (alive) setDictVersion((v) => v + 1);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [locale]);
 
   useEffect(() => {
     try {
@@ -77,7 +94,7 @@ export function TranslationProvider({ children }: { children: ReactNode }) {
       setLocale,
       t: (key: string, fallback?: string) => tForLocale(locale, key, fallback),
     }),
-    [locale, dir, isRtl]
+    [locale, dir, isRtl, dictVersion]
   );
 
   return (

@@ -1,7 +1,5 @@
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { Suspense, useEffect, memo, lazy } from "react";
-import AOS from "aos";
-import "aos/dist/aos.css";
 import { useSiteImages } from "./hooks/useSiteImages";
 
 // ===== EAGERLY LOADED (Critical Path) =====
@@ -159,12 +157,22 @@ function AppWithRouter() {
   const { backgroundImage } = useSiteImages();
 
   useEffect(() => {
-    AOS.init({
-      duration: 800,
-      once: true,
-      easing: "ease-out-cubic",
-      offset: 50,
-    });
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void Promise.all([import("aos"), import("aos/dist/aos.css")]).then(([aosMod]) => {
+        if (cancelled) return;
+        aosMod.default.init({
+          duration: 800,
+          once: true,
+          easing: "ease-out-cubic",
+          offset: 50,
+        });
+      });
+    }, 1200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   return (

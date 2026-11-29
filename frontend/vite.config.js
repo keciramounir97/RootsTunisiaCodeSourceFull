@@ -107,13 +107,35 @@ export default defineConfig({
     cssCodeSplit: true,
     sourcemap: false,
     target: "es2020",
-    modulePreload: { polyfill: true },
+    modulePreload: {
+      polyfill: true,
+      resolveDependencies(filename, deps) {
+        // Avoid preloading map/pdf/motion vendors on every page navigation.
+        return deps.filter(
+          (dep) =>
+            !/leaflet|d3-vendor|pdf-vendor|motion-vendor|locale-(?!fr)/.test(dep)
+        );
+      },
+    },
     rollupOptions: {
       output: {
         entryFileNames: "assets/[name]-[hash].js",
         chunkFileNames: "assets/[name]-[hash].js",
         assetFileNames: "assets/[name]-[hash][extname]",
         manualChunks(id) {
+          if (id.includes("/locales/") && id.endsWith(".json")) {
+            const base = path.basename(id, ".json");
+            return `locale-${base}`;
+          }
+          if (
+            id.includes("sourceFallbackTranslations") ||
+            id.includes("generatedTranslations") ||
+            id.includes("featureTranslations") ||
+            id.includes("siteAdditionTranslations") ||
+            id.includes("englishGeneratedTranslations")
+          ) {
+            return "i18n-helpers";
+          }
           if (id.includes("node_modules/d3")) {
             return "d3-vendor";
           }
@@ -125,6 +147,9 @@ export default defineConfig({
           }
           if (id.includes("node_modules/framer-motion") || id.includes("node_modules/gsap")) {
             return "motion-vendor";
+          }
+          if (id.includes("node_modules/aos")) {
+            return "aos-vendor";
           }
           if (id.includes("node_modules/lucide-react")) {
             return "icons-vendor";

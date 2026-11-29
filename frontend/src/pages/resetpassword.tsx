@@ -10,11 +10,12 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useAuth } from "../admin/components/AuthContext";
 import { useTranslation } from "../context/TranslationContext";
-import TunisiaGovernoratesMap from "../components/TunisiaGovernoratesMap";
 import SEO from "../components/SEO";
+
+const TunisiaGovernoratesMap = lazy(() => import("../components/TunisiaGovernoratesMap"));
 import {
   formatAuthApiError,
   translateAuthErrorMessage,
@@ -129,7 +130,9 @@ export default function ResetPassword() {
       />
       <div className="frame-gold w-full max-w-[var(--content-max)] mx-auto flex flex-col lg:flex-row rounded-lg overflow-hidden shadow-2xl border border-[var(--gold)]/40 bg-[var(--paper-color)]">
         <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden min-h-[500px] bg-[var(--card)]">
-          <TunisiaGovernoratesMap variant="embed" />
+          <Suspense fallback={<div className="h-full w-full animate-pulse bg-[var(--secondary)]/30" />}>
+            <TunisiaGovernoratesMap variant="embed" />
+          </Suspense>
           <div className="absolute inset-y-0 end-0 w-16 pointer-events-none ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-transparent to-[var(--paper-color)] z-[450]" />
         </div>
 
