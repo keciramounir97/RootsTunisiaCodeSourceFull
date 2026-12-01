@@ -48,4 +48,23 @@ describe("gallery media URL resolution", () => {
     expect(candidates).toContain("https://server.example.test/uploads/tunisia-eljem.jpg");
     expect(candidates).toContain("/assets/fallback.jpg");
   });
+
+  it("never generates /uploads/gallery/<uuid> fallbacks for expired blob URLs or non-image paths", () => {
+    const blobCandidates = galleryImageFallbackCandidates(
+      "blob:https://rootstunisia.com/118c810d-c1d7-4c0c-a5a2-be67a28b2a81",
+      { id: "u1", imageUrl: "blob:https://rootstunisia.com/118c810d-c1d7-4c0c-a5a2-be67a28b2a81" },
+      undefined,
+      "/assets/fallback.jpg",
+    );
+    expect(blobCandidates.some((c) => c.includes("/uploads/"))).toBe(false);
+    expect(blobCandidates).toEqual(["/assets/fallback.jpg"]);
+
+    const pdfCandidates = galleryImageFallbackCandidates(
+      "https://server.example.test/uploads/books/document-653c1d8a.pdf",
+      { id: "b1", file_path: "/uploads/books/document-653c1d8a.pdf" },
+      undefined,
+      "/assets/fallback.jpg",
+    );
+    expect(pdfCandidates.some((c) => c.includes("/uploads/gallery/"))).toBe(false);
+  });
 });

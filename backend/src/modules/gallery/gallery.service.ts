@@ -67,14 +67,15 @@ export class GalleryService implements OnModuleInit {
 
     private isPublicAssetAvailable(row: any): boolean {
         const raw = String(row?.image_path || '').trim();
-        if (!raw) return false;
+        if (!raw || /^blob:/i.test(raw)) return false;
         if (/^https?:\/\//i.test(raw) || raw.startsWith('/assets/')) return true;
         if (Number(row?.has_image_backup) === 1) return true;
-        if (raw.includes('/uploads/') || raw.startsWith('uploads/')) {
-            const fp = resolveStoredFilePath(raw);
-            return Boolean(fp && fs.existsSync(fp));
-        }
-        return true;
+        const fp = resolveStoredFilePath(raw);
+        if (fp && fs.existsSync(fp)) return true;
+        if (raw.includes('/uploads/') || raw.startsWith('uploads/')) return false;
+        // Bare filenames without /uploads/ prefix (e.g. legacy UUIDs) must exist in uploads/gallery
+        const galleryFp = resolveStoredFilePath(`/uploads/gallery/${raw.replace(/^\/+/, '')}`);
+        return Boolean(galleryFp && fs.existsSync(galleryFp));
     }
 
     async listPublic() {

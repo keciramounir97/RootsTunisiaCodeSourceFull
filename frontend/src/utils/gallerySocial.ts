@@ -130,17 +130,26 @@ export function galleryImageFallbackCandidates(
     out.push(v);
   };
 
-  push(primary);
+  const isBlobOrData = (v: string) => /^(blob:|data:)/i.test(v);
+  const IMAGE_EXT_RE = /\.(jpe?g|png|gif|webp|avif|svg)$/i;
+
+  if (!isBlobOrData(primary)) {
+    push(primary);
+  }
 
   const rawPath = String(
     item?.image_path || item?.imagePath || item?.image_url || item?.imageUrl || item?.file_path || item?.url || ""
   ).trim();
-  if (rawPath) {
+  if (rawPath && !isBlobOrData(rawPath)) {
     push(resolveAnyMediaUrl(rawPath, root, ""));
-    const base = rawPath.split(/[\\/]/).pop() || "";
-    if (base) {
-      push(`${root}/uploads/gallery/${base}`);
-      push(`${root}/uploads/${base}`);
+    const isExternalOtherHost =
+      /^(https?:)?\/\//i.test(rawPath) && !rawPath.toLowerCase().startsWith(root.toLowerCase());
+    if (!isExternalOtherHost && !FRONTEND_ASSET_RE.test(rawPath)) {
+      const base = (rawPath.split(/[?#]/)[0].split(/[\\/]/).pop() || "").trim();
+      if (base && IMAGE_EXT_RE.test(base)) {
+        push(`${root}/uploads/gallery/${base}`);
+        push(`${root}/uploads/${base}`);
+      }
     }
   }
 
@@ -407,6 +416,10 @@ export function getTrackedUploads(kind: "images" | "books" | "audios" | "documen
 
   const checkAndAdd = (item: any) => {
     if (!item) return;
+    const rawMedia = String(
+      item.imageUrl || item.image_path || item.imagePath || item.image_url || item.url || ""
+    ).trim();
+    if (/^blob:/i.test(rawMedia)) return;
     const key = String(item.id || item.title || item.name || "");
     if (!key || seenIds.has(key)) return;
     seenIds.add(key);
