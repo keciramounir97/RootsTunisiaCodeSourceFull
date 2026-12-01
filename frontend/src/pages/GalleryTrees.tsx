@@ -1,4 +1,4 @@
-import { getTreeMetrics } from "../utils/treeMetrics";
+import { getTreeMetrics, useTreeMetricsVersion } from "../utils/treeMetrics";
 import { useEffect, useMemo, useState } from "react";
 import AOS from "aos";
 import "aos/dist/aos.css";
@@ -53,6 +53,7 @@ interface TreeItem {
 }
 
 export default function GalleryTrees() {
+  useTreeMetricsVersion();
   const { t, isRtl } = useTranslation();
   const { getText, getImage } = useSiteContent();
   const location = useLocation();

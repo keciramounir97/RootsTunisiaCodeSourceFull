@@ -1,4 +1,4 @@
-import { getTreeMetrics } from "../../utils/treeMetrics";
+import { useTreeMetrics } from "../../utils/treeMetrics";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Layers, Users, Sparkles } from "lucide-react";
@@ -104,7 +104,7 @@ export function TreeCard({ tree }: { tree: TreeRecord }) {
         ? t("tunisia")
         : rawLocation;
 
-  const { individuals: members, generations: gens } = getTreeMetrics(tree);
+  const { individuals: members, generations: gens } = useTreeMetrics(tree);
 
   return (
     <>

@@ -205,6 +205,12 @@ export class TreesService implements OnModuleInit {
                 row.generations = metrics.generations;
                 row.people_count = metrics.individuals;
                 row.individuals_count = metrics.individuals;
+            } else {
+                const fallbackCount =
+                    Number(row.people_count ?? (Array.isArray(row.people) ? row.people.length : 0)) || 0;
+                row.generations = fallbackCount > 0 ? 1 : 0;
+                row.people_count = fallbackCount;
+                row.individuals_count = fallbackCount;
             }
             return row;
         });

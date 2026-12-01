@@ -51,7 +51,7 @@ import { api } from "../api/client";
 import { useSiteContent } from "../hooks/useSiteContent";
 import SiteCustomBlocks from "../components/cms/SiteCustomBlocks";
 import { getApiRoot } from "../api/helpers";
-import { getTreeMetrics } from "../utils/treeMetrics";
+import { getTreeMetrics, useTreeMetricsVersion } from "../utils/treeMetrics";
 import FamilyCardModal from "../components/FamilyCardModal";
 import ArticleModal from "../components/ArticleModal";
 import ResilientMediaImage from "../components/ResilientMediaImage";
@@ -332,6 +332,7 @@ const remainingGalleryPages = [
 ];
 
 export default function Home() {
+  useTreeMetricsVersion();
   const { t, isRtl, locale } = useTranslation();
   const { user } = useAuth();
   const [active, setActive] = useState(0);

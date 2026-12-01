@@ -4,6 +4,8 @@
  * Never overrides actual tree member counts with fake numbers.
  */
 
+import { useSyncExternalStore } from "react";
+
 export interface TreeMetrics {
   individuals: number;
   generations: number;
@@ -12,6 +14,35 @@ export interface TreeMetrics {
 }
 
 const resolvedMetricsByTreeId = new Map<string, { individuals: number; generations: number }>();
+const listeners = new Set<() => void>();
+let metricsVersion = 0;
+
+function notifyTreeMetricsListeners(): void {
+  metricsVersion += 1;
+  listeners.forEach((listener) => listener());
+}
+
+export function subscribeTreeMetrics(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function getTreeMetricsSnapshot(): number {
+  return metricsVersion;
+}
+
+/** Reactive hook so list pages re-render cards whenever any modal resolves exact GEDCOM metrics. */
+export function useTreeMetricsVersion(): number {
+  return useSyncExternalStore(subscribeTreeMetrics, getTreeMetricsSnapshot, getTreeMetricsSnapshot);
+}
+
+/** Reactive hook so cards immediately stay in sync with modal-resolved GEDCOM metrics. */
+export function useTreeMetrics(tree: any): TreeMetrics {
+  useTreeMetricsVersion();
+  return getTreeMetrics(tree);
+}
 
 /** Store exact metrics resolved from a loaded GEDCOM/people graph so cards & modals always agree. */
 export function setResolvedTreeMetrics(
@@ -20,10 +51,17 @@ export function setResolvedTreeMetrics(
 ): void {
   if (treeId == null || treeId === "") return;
   if (!Number.isFinite(metrics.individuals) || !Number.isFinite(metrics.generations)) return;
-  resolvedMetricsByTreeId.set(String(treeId), {
+  const key = String(treeId);
+  const next = {
     individuals: Math.max(0, Math.round(metrics.individuals)),
     generations: Math.max(0, Math.round(metrics.generations)),
-  });
+  };
+  const prev = resolvedMetricsByTreeId.get(key);
+  if (prev && prev.individuals === next.individuals && prev.generations === next.generations) {
+    return;
+  }
+  resolvedMetricsByTreeId.set(key, next);
+  notifyTreeMetricsListeners();
 }
 
 export function getResolvedTreeMetrics(
@@ -81,7 +119,7 @@ function metricsFromGedcomText(rawGedcom: string): { individuals: number; genera
       if (xmlPersons?.length) {
         return {
           individuals: xmlPersons.length,
-          generations: Math.min(6, Math.max(1, Math.ceil(Math.log2(xmlPersons.length + 1)))),
+          generations: 1,
         };
       }
     }
@@ -356,11 +394,9 @@ export function getTreeMetrics(tree: any): TreeMetrics {
         generations = tree.generations;
       } else if (individuals === 0) {
         generations = 0;
-      } else if (individuals === 1) {
-        generations = 1;
       } else {
-        // Proportional estimate only when graph/GEDCOM links are unavailable
-        generations = Math.min(6, Math.max(1, Math.ceil(Math.log2(individuals + 1))));
+        // Without parent-child links or backend-computed depth, real depth is 1 (matching computeRealGenerations)
+        generations = 1;
       }
     }
   }
