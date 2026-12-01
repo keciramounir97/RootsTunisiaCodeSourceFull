@@ -67,7 +67,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Patrimoine Écrit & Manuscrits • Tunis",
     description:
       "Conservation du patrimoine imprimé et manuscrit. Abrite les journaux historiques de la Régence, les annuaires administratifs Didot-Bottin, les dictionnaires biographiques des lettrés et des grandes familles (Tarājim), et les archives de l'Université Zitouna.",
-    link: "https://www.bnt.nat.tn/",
+    link: "https://www.bibliotheque.nat.tn/",
     tags: ["Manuscrits Arabes", "Tarājim (Biographies)", "Presse Historique", "Zitouna"],
   },
   {
@@ -102,7 +102,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Archives Diplomatiques & Consulaires • Nantes",
     description:
       "Le fonds fondamental du Protectorat (1881–1956). Conserve la totalité de l'état civil consulaire des Européens de Tunisie, les décrets de naturalisation beylicale et française (1924–1927), les listes électorales, et les déclarations de tutelle et successions.",
-    link: "https://www.diplomatie.gouv.fr/fr/archives-diplomatiques/",
+    link: "https://www.diplomatie.gouv.fr/fr/archives-diplomatiques/informations-pratiques/site-de-nantes/",
     tags: ["État Civil Consulaire", "Naturalisations 1924-1927", "Successions", "Listes Électorales"],
   },
   {
@@ -124,7 +124,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Archives Centrales • Pierrefitte / Paris",
     description:
       "Conservation des dossiers individuels de demandes de naturalisation présidentielle française déposées par les résidents de Tunisie (Français, Italiens, Maltais, Israélites et Tunisiens musulmans) avec arbres généalogiques et enquêtes préfectorales.",
-    link: "https://www.archives-nationales.culture.gouv.fr",
+    link: "https://www.archives-nationales.culture.gouv.fr/",
     tags: ["Décrets de Naturalisation", "Ministère de la Justice", "Dossiers Individuels"],
   },
   {
@@ -146,7 +146,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Bibliothèque Numérique • BnF Paris",
     description:
       "Accès intégral numérisé au Journal Officiel Tunisien (1883–1956), aux annuaires Didot-Bottin d'Afrique du Nord et à la presse historique d'époque (La Dépêche Tunisienne, Le Petit Tunisien), indispensables pour retrouver adresses, professions et avis nécrologiques.",
-    link: "https://gallica.bnf.fr",
+    link: "https://gallica.bnf.fr/",
     tags: ["Journal Officiel Tunisien", "Annuaires Commerciaux", "Presse Quotidienne"],
   },
   {
@@ -157,7 +157,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Base Nominative des Combattants",
     description:
       "Base de données officielle permettant la recherche nominative des tirailleurs, spahis et personnels militaires originaires de Tunisie déclarés « Morts pour la France » durant la Première Guerre mondiale, la Seconde Guerre mondiale et la Guerre d'Indochine.",
-    link: "https://www.memoiredeshommes.sga.defense.gouv.fr",
+    link: "https://www.memoiredeshommes.sga.defense.gouv.fr/",
     tags: ["Morts pour la France", "Tirailleurs Tunisiens", "Sépultures Militaires"],
   },
 
@@ -170,7 +170,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Portail National d'État Civil • Ministère de la Culture",
     description:
       "Portail officiel de la généalogie italienne donnant accès gratuitement à des millions d'actes d'état civil numérisés (Palerme, Trapani, Messine, Pantelleria) d'où sont issues les familles italiennes et siciliennes établies à Tunis, La Goulette, Bizerte et Sousse.",
-    link: "https://antenati.cultura.gov.it",
+    link: "https://antenati.cultura.gov.it/",
     tags: ["État Civil Italien", "Sicile", "Pantelleria", "Familles de La Goulette"],
   },
   {
@@ -181,7 +181,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Affaires Étrangères • Rome",
     description:
       "Archives du Ministère des Affaires Étrangères italien. Conserve les registres d'immatriculation consulaire, les demandes de passeports et les actes d'état civil des sujets italiens établis dans la Régence (Consulat Général de Tunis, La Goulette, Sfax, Monastir).",
-    link: "https://asd.esteri.it/",
+    link: "https://www.esteri.it/it/temi/uap/archivio-storico-e-biblioteca/archivio-storico-diplomatico/",
     tags: ["Consulat Italien Tunis", "La Goulette", "Immatriculations Consulaires", "Passeports"],
   },
   {
@@ -203,7 +203,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Archives Maritimes & Notariales • Trapani",
     description:
       "Fonds d'archives des pêcheurs de corail, marins et négociants de Trapani et de l'île de Pantelleria qui ont fondé les communautés italiennes historiques de La Goulette, Tabarka et de la péninsule du Cap Bon.",
-    link: "https://archiviodistatotrapani.cultura.gov.it",
+    link: "https://archiviodistatotrapani.cultura.gov.it/",
     tags: ["Trapani", "Pantelleria", "Pêcheurs de Corail", "Tabarka"],
   },
 
@@ -216,7 +216,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Archives Nationales • Rabat & Mdina",
     description:
       "Registres officiels de demandes de passeports pour Tunis, dépositions judiciaires et certificats de sujets britanniques délivrés aux citoyens maltais vivant à Tunis, Sousse, Mahdia et Djerba de 1840 à 1940.",
-    link: "https://nationalarchives.gov.mt",
+    link: "https://nationalarchives.gov.mt/",
     tags: ["Passeports pour Tunis (1840-1940)", "Sujets Britanniques", "Émigration Maltaise"],
   },
   {
@@ -227,7 +227,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Registres Paroissiaux • Malte & Tunisie",
     description:
       "Collection Adami et registres paroissiaux numérisés : actes de baptême, mariage et sépulture des familles maltaises enregistrés dans les paroisses catholiques de Malte et de Tunisie (Sainte-Croix de Tunis, Saint-Félix de Sousse).",
-    link: "https://geneanum.com",
+    link: "https://www.geneanum.com/",
     tags: ["Actes Paroissiaux", "Baptêmes & Mariages", "Sainte-Croix de Tunis"],
   },
 
@@ -240,7 +240,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Archives Gouvernementales • Kew, Londres",
     description:
       "Séries diplomatiques du Foreign Office (FO 102, FO 335, FO 84) relatives au Consulat Général de Sa Majesté à Tunis, incluant l'enregistrement des sujets britanniques, des marchands maltais et des résidents protégés sous juridiction beylicale.",
-    link: "https://www.nationalarchives.gov.uk",
+    link: "https://www.nationalarchives.gov.uk/",
     tags: ["Foreign Office FO 102 / FO 335", "Consulat Général Tunis", "Protégés Britanniques"],
   },
   {
@@ -251,7 +251,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Sépultures Militaires Alliées",
     description:
       "Registres commémoratifs et localisation des sépultures des soldats britanniques, canadiens, australiens, néo-zélandais et alliés tombés lors de la Campagne de Tunisie (1942–1943) et inhumés dans les cimetières militaires de Medjez-el-Bab et Enfidaville.",
-    link: "https://www.cwgc.org",
+    link: "https://www.cwgc.org/",
     tags: ["Campagne de Tunisie 1943", "Medjez-el-Bab", "Enfidaville", "Cimetières Militaires"],
   },
 
@@ -264,7 +264,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Généalogie Juive Nord-Africaine • Paris",
     description:
       "Association de référence pour la généalogie juive de Tunisie. Dépouillements complets des registres d'état civil israélite, relevés des sépultures des cimetières du Borgel et de Bab El Khadra à Tunis, et contrats de mariage rabbiniques (kétouboth).",
-    link: "https://www.genealoj.org",
+    link: "https://www.genealoj.org/fr",
     tags: ["État Civil Israélite", "Cimetière du Borgel", "Kétouboth", "Granas & Twansa"],
   },
   {
@@ -275,7 +275,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Archives Historiques Communautaires • Jérusalem",
     description:
       "Plus vaste centre d'archives historiques du judaïsme tunisien. Conserve les registres des tribunaux rabbiniques de Tunis, les registres de Mohel (circoncisions de 1845 à 1950), et les documents d'archives des communautés Granas (Livournais) et Twansa.",
-    link: "https://cahjp.nli.org.il",
+    link: "https://www.nli.org.il/en/discover/archives/cahjp",
     tags: ["Tribunal Rabbinique Tunis", "Livres de Mohel (1845-1950)", "Granas (Livournais)", "Twansa"],
   },
   {
@@ -286,7 +286,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Archives Scolaires & Communautaires • Paris",
     description:
       "Registres d'inscription scolaire nominatifs des écoles de l'AIU fondées à Tunis (dès 1878), Sousse, Sfax, Nabeul, Bizerte et Djerba, incluant filiations complètes, professions des parents et dates de naissance des élèves.",
-    link: "https://www.aiu.org/",
+    link: "https://www.aiu.org/fr/archives",
     tags: ["Écoles AIU Tunis", "Registres Scolaires", "Djerba", "Sousse", "Sfax"],
   },
   {
@@ -297,7 +297,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Société Savante & Recherche • Paris",
     description:
       "Études monographiques, dépouillements généalogiques et fonds documentaires sur l'histoire des patronymes juifs tunisiens (origines ibériques, toscanes ou autochtones) et leurs trajectoires migratoires en Méditerranée.",
-    link: "https://shjt.fr",
+    link: "https://shjt.fr/",
     tags: ["Patronymes Juifs Tunisiens", "Histoire Communautaire", "Monographies Familiales"],
   },
 
@@ -310,7 +310,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Archives Impériales Ottomanes • Istanbul",
     description:
       "Fonds impérial ottoman (Mühimme Defterleri). Conserve les firmans sultaniques concernant la Régence de Tunis (Pachalik puis Beylicat husseinite), les nominations des Pachas et Deys, et les correspondances de chancellerie entre Istanbul et le Bardo.",
-    link: "https://www.devletarsivleri.gov.tr",
+    link: "https://www.devletarsivleri.gov.tr/",
     tags: ["Firmans Impériaux", "Pachalik de Tunis", "Divan-ı Hümayun", "Dynastie Husseinite"],
   },
   {
@@ -321,7 +321,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Documentation Islamique • Istanbul",
     description:
       "Institution de l'OCI conservant d'importantes collections photographiques d'époque beylicale sur Tunis, des répertoires de manuscrits islamiques, de chartes waqf et d'études sur l'art, les corporations et les notariats arabo-musulmans.",
-    link: "https://www.ircica.org",
+    link: "https://www.ircica.org/",
     tags: ["Photothèque Beylicale", "Manuscrits Islamiques", "Corporations & Notariats"],
   },
   {
@@ -332,7 +332,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Grande Mosquée Zitouna • Tunis",
     description:
       "Registres d'enseignants et d'étudiants de l'Université Zitouna, diplômes et licences d'enseignement religieux (ijāzāt), biographies de lettrés (tarājim), chorfas et cadis malékites et hanafites de Tunisie, conservés au Département des Manuscrits de la BNT.",
-    link: "https://www.bnt.nat.tn",
+    link: "https://www.bibliotheque.nat.tn/bnt/fonds-manuscrits.aspx?_lg=fr-FR",
     tags: ["Diplômes Ijaza", "Cadis Hanafites & Malékites", "Chorfas", "Lettrés Zitouniens"],
   },
 
@@ -345,7 +345,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Archives Nationales • Alger",
     description:
       "Fonds documentaires sur les régions frontalières tuniso-algériennes (Khmir, Mogod, Medjerda, Nemencha), traités frontaliers et déplacements séculaires de populations et tribus nomades entre la Tunisie et l'Algérie.",
-    link: "https://www.cna.dz/",
+    link: "http://www.archives-dgan.gov.dz/",
     tags: ["Tribus Frontalières", "Khmir & Nemencha", "Constantinois", "Frontière Tuniso-Algérienne"],
   },
   {
@@ -356,7 +356,7 @@ export const ARCHIVES_DIRECTORY: ExternalArchiveItem[] = [
     badge: "Archives Nationales • Rabat",
     description:
       "Documents d'archives relatifs aux familles andalouses ayant transité par Fès et Tétouan avant de s'établir à Testour, Soliman et Tunis, ainsi que les registres des grandes confréries soufies communes (Tidjaniya, Shadhiliya).",
-    link: "https://www.archivesdumaroc.ma",
+    link: "https://www.archivesdumaroc.ma/fr/",
     tags: ["Familles Andalouses", "Testour & Soliman", "Confréries Soufies", "Chérifiens"],
   },
   {
