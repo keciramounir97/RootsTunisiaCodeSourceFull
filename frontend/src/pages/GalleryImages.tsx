@@ -35,6 +35,7 @@ import carthage from "../assets/slider-carthage.jpg";
 import kairouan from "../assets/slider-kairouan.jpg";
 import sidiBouSaid from "../assets/slider-sidibousaid.jpg";
 import medina from "../assets/medina-tunis.jpg";
+import medinaDoor from "../assets/16_Medina_Ornate_Door_Blue_Grille.jpg";
 import eljem from "../assets/eljem.jpg";
 import djerba from "../assets/djerba.jpg";
 
@@ -117,7 +118,7 @@ const baseCuratedImages: ImageItem[] = [
     categoryKey: "img_cat_landmarks",
     governorate: "Tunis",
     yearStr: "c. 1915",
-    imageUrl: medina,
+    imageUrl: medinaDoor,
     description: "Ornate studded wooden door with wrought-iron grille in the Medina of Tunis, reflecting patrician architectural heritage.",
     likes: 0,
   },
@@ -163,7 +164,7 @@ export default function GalleryImages() {
           category: it.category || "Regional Heritage",
           governorate: it.governorate || it.location || "Tunisia",
           yearStr: it.year || "",
-          imageUrl: resolveGalleryItemUrl(it, undefined, medina),
+          imageUrl: resolveGalleryItemUrl(it),
           image_path: it.image_path || it.imagePath || it.imageUrl || it.url || null,
           description: it.description || it.caption || "",
           likes: social.count,
@@ -180,7 +181,7 @@ export default function GalleryImages() {
           category: it.category || "Heritage Archives",
           governorate: it.location || it.governorate || "Tunisia",
           yearStr: it.year || "Uploaded",
-          imageUrl: resolveGalleryItemUrl(it, undefined, medina),
+          imageUrl: resolveGalleryItemUrl(it),
           image_path: it.image_path || it.imageUrl || it.url || null,
           description: it.description || "",
           likes: social.count,
@@ -199,7 +200,22 @@ export default function GalleryImages() {
         };
       });
 
-      const combined = [...tracked, ...formatted, ...curated];
+      const seenUrls = new Set<string>();
+      const combined = [...tracked, ...formatted, ...curated].filter((item) => {
+        const rawUrl = String(item.imageUrl || "").trim();
+        if (!rawUrl) return false;
+        const normKey = rawUrl
+          .split("?")[0]
+          .replace(/^https?:\/\/[^/]+/i, "")
+          .toLowerCase();
+        // Also collapse bundled medina-tunis asset duplicates with DB medina-tunis.jpg
+        const canonical = normKey.includes("medina") && !normKey.includes("door") && !normKey.includes("grille")
+          ? "medina-tunis-archway"
+          : normKey;
+        if (seenUrls.has(canonical)) return false;
+        seenUrls.add(canonical);
+        return true;
+      });
       setImages(combined);
 
       // Asynchronously fetch live database counts

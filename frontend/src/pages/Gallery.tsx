@@ -22,6 +22,7 @@ import { useAuth } from "../admin/components/AuthContext";
 import { localGalleryAssets } from "../utils/galleryData";
 import sidiBouSaid from "../assets/slider-sidibousaid.jpg";
 import medina from "../assets/medina-tunis.jpg";
+import medinaDoor from "../assets/16_Medina_Ornate_Door_Blue_Grille.jpg";
 import eljem from "../assets/eljem.jpg";
 import djerba from "../assets/djerba.jpg";
 import carthage from "../assets/slider-carthage.jpg";
@@ -93,7 +94,7 @@ const baseCuratedItems: CuratedItem[] = [
   },
   {
     id: "family-1",
-    image: medina,
+    image: medinaDoor,
     title: "Medina of Tunis Ornate Studded Door",
     caption: "Patrician palace entrance with wrought-iron grille in Tunis Medina.",
     location: "Tunis Medina",
