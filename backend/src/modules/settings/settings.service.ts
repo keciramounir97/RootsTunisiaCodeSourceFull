@@ -260,7 +260,7 @@ export class SettingsService implements OnModuleInit {
     const facebook = parsed.facebook || {};
     const instagram = parsed.instagram || {};
     const defaultFbNotes =
-      "Ce compte administrateur Facebook unique (social@rootstunisia.com) est l'administrateur des deux pages Facebook Roots Tunisia (https://www.facebook.com/rootstunisie/) et Roots Egypt (https://www.facebook.com/rootsegyptorg/).";
+      "Compte administrateur officiel de la page Facebook Roots Tunisia (https://www.facebook.com/rootstunisie/).";
     return {
       facebook: {
         username: facebook.username || "social@rootstunisia.com",

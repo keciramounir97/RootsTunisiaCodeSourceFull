@@ -225,7 +225,7 @@ export default function SocialCredentials() {
                 <p className="font-semibold">
                   {t(
                     "social_credentials_fb_shared_admin",
-                    "Ce compte Facebook unique est administrateur des deux pages officielles : Roots Tunisia et Roots Egypt.",
+                    "Ce compte Facebook est l'administrateur de la page officielle Roots Tunisia.",
                   )}
                 </p>
                 <div className="flex flex-wrap gap-3 text-[11px]">
@@ -236,14 +236,6 @@ export default function SocialCredentials() {
                     className="inline-flex items-center gap-1 font-semibold text-[#1877F2] hover:underline"
                   >
                     Roots Tunisia <ExternalLink className="h-3 w-3" />
-                  </a>
-                  <a
-                    href="https://www.facebook.com/rootsegyptorg/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-[#1877F2] hover:underline"
-                  >
-                    Roots Egypt <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
               </div>
@@ -346,9 +338,9 @@ export default function SocialCredentials() {
             </label>
 
             <label className="block space-y-1 text-xs">
-              <span>{t("social_credentials_notes", "Notes (optional)")}</span>
+              <span className="block">{t("social_credentials_notes", "Notes (optional)")}</span>
               <textarea
-                className="input-base min-h-[80px]"
+                className="input-base block w-full min-h-[80px]"
                 value={vault[key].notes}
                 onChange={(e) =>
                   setVault((prev) => ({
