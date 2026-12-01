@@ -11307,5 +11307,8 @@
   "legacy.social_credentials_page_url": "URL pública de la página",
   "legacy.social_credentials_sync_hint": "Las URLs aparecen en el Espacio Social de miembros y en el panel.",
   "legacy.map_sources_visit": "Visitar archivo",
-  "legacy.map_sources_open_link": "Abrir en una nueva pestaña"
+  "legacy.map_sources_open_link": "Abrir en una nueva pestaña",
+  "map_cote_reference_only": "Referencia de archivo",
+  "map_gov_archives_readonly": "Fondos documentales de {gov} — consulta informativa",
+  "map_footer_archives_btn": "Archivos"
 }

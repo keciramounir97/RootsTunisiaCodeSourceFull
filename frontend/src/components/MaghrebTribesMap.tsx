@@ -106,7 +106,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Fès & Meknès",
     country: "Maroc",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [34.5, -6.0],
       [34.5, -4.0],
@@ -121,7 +121,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Marrakech & Souss",
     country: "Maroc",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [31.5, -9.5],
       [31.5, -7.0],
@@ -136,7 +136,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Rabat & Gharb",
     country: "Maroc",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [35.0, -7.0],
       [35.0, -6.0],
@@ -151,7 +151,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Tanger & Rif",
     country: "Maroc",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [36.0, -6.0],
       [36.0, -3.0],
@@ -166,7 +166,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Tafilalet & Draâ",
     country: "Maroc",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [32.5, -6.0],
       [32.5, -3.5],
@@ -183,7 +183,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Alger & Mitidja",
     country: "Algérie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [36.9, 2.0],
       [36.9, 4.0],
@@ -198,7 +198,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Oranie & Tlemcen",
     country: "Algérie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [36.2, -2.5],
       [36.2, 1.0],
@@ -213,7 +213,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Constantine & Est",
     country: "Algérie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [37.0, 5.0],
       [37.0, 8.5],
@@ -228,7 +228,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Kabylie",
     country: "Algérie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [36.9, 4.0],
       [36.9, 5.5],
@@ -243,7 +243,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Sahara & Mzab",
     country: "Algérie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [34.5, 1.0],
       [34.5, 8.5],
@@ -260,7 +260,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Tripolitaine",
     country: "Libye",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [33.0, 11.5],
       [33.0, 15.0],
@@ -275,7 +275,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Cyrénaïque",
     country: "Libye",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [33.0, 19.5],
       [33.0, 25.0],
@@ -290,7 +290,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Fezzan",
     country: "Libye",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [30.0, 10.0],
       [30.0, 19.5],
@@ -307,7 +307,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Adrar & Chinguetti",
     country: "Mauritanie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [23.0, -13.0],
       [23.0, -8.0],
@@ -322,7 +322,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Trarza & Brakna",
     country: "Mauritanie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [19.0, -17.0],
       [19.0, -13.0],
@@ -337,7 +337,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Tagant & Est",
     country: "Mauritanie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [19.0, -11.0],
       [19.0, -5.0],
@@ -354,7 +354,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Tunis & Banlieue",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [36.92, 9.85],
       [36.95, 10.40],
@@ -370,7 +370,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Bizerte & Cap Nord",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [37.40, 9.40],
       [37.35, 10.35],
@@ -386,7 +386,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Nabeul & Cap Bon",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [37.00, 10.70],
       [36.95, 11.25],
@@ -402,7 +402,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Kairouan & Centre",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [36.00, 9.20],
       [36.10, 10.50],
@@ -418,7 +418,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Sousse & Sahel",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [36.10, 10.20],
       [36.15, 10.85],
@@ -433,7 +433,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Monastir & Mahdia",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [35.80, 10.55],
       [35.85, 11.20],
@@ -448,7 +448,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Sfax & South Coast",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [35.00, 10.30],
       [35.10, 11.30],
@@ -463,7 +463,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Gabès & Gulf",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [34.20, 9.40],
       [34.30, 10.40],
@@ -478,7 +478,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Tozeur & Djerid",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [34.30, 7.60],
       [34.30, 9.20],
@@ -493,7 +493,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Djerba & Médenine",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [33.85, 10.50],
       [33.90, 11.65],
@@ -508,7 +508,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Tataouine & Extreme Sud",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [33.10, 9.80],
       [33.10, 11.20],
@@ -523,7 +523,7 @@ const maghrebRegions: MaghrebRegion[] = [
   {
     name: "Le Kef & Nord-Ouest",
     country: "Tunisie",
-    color: "#c1913e",
+    color: "var(--gold)",
     coordinates: [
       [36.65, 8.00],
       [36.65, 9.30],
@@ -615,7 +615,7 @@ export default function MaghrebTribesMap() {
         doubleClickZoom={true}
         attributionControl={false}
         className="h-full w-full bg-transparent outline-none"
-        style={{ background: "#aad3df", height: "100%" }}
+        style={{ background: "var(--parchment-deep)", height: "100%" }}
       >
         <ZoomControl position="bottomright" />
         <TileLayer
@@ -653,15 +653,15 @@ export default function MaghrebTribesMap() {
                         width: 10,
                         height: 10,
                         borderRadius: "50%",
-                        background: "#c1913e",
+                        background: "var(--gold)",
                         flexShrink: 0,
                       }}
                     />
                     <div>
-                      <div style={{ fontWeight: "bold", color: "#c1913e", fontSize: 13, fontFamily: "Cinzel, serif" }}>
+                      <div style={{ fontWeight: "bold", color: "var(--gold)", fontSize: 13, fontFamily: "Cinzel, serif" }}>
                         {region.name} ({region.country})
                       </div>
-                      <div style={{ fontSize: 11, color: "#111", marginTop: 1 }}>
+                      <div style={{ fontSize: 11, color: "var(--popover-foreground)", marginTop: 1 }}>
                         {region.description}
                       </div>
                     </div>

@@ -647,7 +647,7 @@ export default function InteractiveMap() {
             dragging={false}
             attributionControl={false}
             className="h-full w-full"
-            style={{ background: "#e8e0d0" }}
+            style={{ background: "var(--parchment-deep)" }}
           >
             <TileLayer url={OPEN_SOURCE_TILE_LAYERS.osm.url} />
             {governorates.map((gov) => (
@@ -745,27 +745,60 @@ export default function InteractiveMap() {
         <div className="flex items-center gap-2 min-w-0">
           <Link
             to="/"
-            className="text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--gold)] flex items-center gap-1 transition-colors shrink-0"
+            className="p-1.5 rounded-xl border border-[var(--gold)]/30 bg-[var(--background)]/80 text-[var(--foreground)] hover:bg-[var(--gold)]/15 transition cursor-pointer shrink-0 flex items-center gap-1 text-xs font-semibold"
             title={t("nav_home", "Accueil")}
           >
             <ArrowLeft className={`h-3.5 w-3.5 ${isRtl ? "rotate-180" : ""}`} />
             <span className="hidden sm:inline">{t("nav_home", "Accueil")}</span>
           </Link>
-          <span className="text-[var(--gold)]/40 text-xs shrink-0">/</span>
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Compass className="h-4 w-4 text-[var(--gold)] shrink-0" />
-            <h1 className="font-display text-xs sm:text-sm font-extrabold text-[var(--foreground)] tracking-wide truncate">
-              {t("map_atlas_title", "Atlas Archivistique & Carte Interactive")}
-            </h1>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Compass className="h-4 w-4 text-[var(--gold)] shrink-0" />
+              <h1 className="font-display text-xs sm:text-sm font-extrabold text-[var(--foreground)] tracking-wide truncate">
+                {t("map_atlas_title", "Atlas Archivistique & Carte Interactive")}
+              </h1>
+              <span className="hidden md:inline-flex rounded-full border border-[var(--gold)]/50 bg-[var(--gold)]/15 px-2 py-0.5 text-[0.62rem] font-bold text-[var(--gold)] items-center gap-1 shrink-0">
+                <ShieldCheck className="h-3 w-3" />
+                <span>{vipBadgeText}</span>
+              </span>
+            </div>
+            <div className="hidden lg:flex items-center gap-1.5 text-[10px] text-[var(--muted-foreground)] truncate">
+              <span>{t("map_breadcrumb_roots", "Roots Tunisia")}</span>
+              <span>/</span>
+              <span>{formatRegionLabel(activeRegion)}</span>
+              {selectedGov && (
+                <>
+                  <span>/</span>
+                  <span className="text-[var(--gold)] font-bold">{formatGovName(selectedGov.id)}</span>
+                </>
+              )}
+            </div>
           </div>
-          <span className="hidden md:inline-flex rounded-full border border-[var(--gold)]/50 bg-[var(--gold)]/15 px-2 py-0.5 text-[0.62rem] font-bold text-[var(--gold)] items-center gap-1 shrink-0">
-            <ShieldCheck className="h-3 w-3" />
-            <span>{vipBadgeText}</span>
-          </span>
         </div>
 
-        {/* Right / End: Clean Retract Toggles & Actions */}
+        {/* Right / End: Layer Switcher, Clean Retract Toggles & Actions */}
         <div className="flex items-center gap-1.5 shrink-0 ms-auto">
+          {/* Layer Switcher (Parity with Egypt Interactive Map) */}
+          <div className="hidden xl:flex items-center gap-1 rounded-xl border border-[var(--gold)]/30 bg-[var(--background)]/80 p-1">
+            <Layers className="h-3.5 w-3.5 text-[var(--gold)] mx-1" />
+            {(Object.keys(OPEN_SOURCE_TILE_LAYERS) as TileLayerKey[]).map((key) => {
+              const layer = OPEN_SOURCE_TILE_LAYERS[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTileStyle(key)}
+                  className={`rounded-lg px-2 py-1 text-[0.65rem] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    tileStyle === key
+                      ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs"
+                      : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  {t(layer.labelKey, layer.label)}
+                </button>
+              );
+            })}
+          </div>
           {/* Toggle Left Sidebar Button */}
           <button
             type="button"
@@ -935,7 +968,7 @@ export default function InteractiveMap() {
                     onClick={() => setExplorerMode(m.id as any)}
                     className={`py-1.5 px-1 rounded-lg text-[0.65rem] font-bold transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
                       isActive
-                        ? "bg-[var(--gold)] text-[#1f160f] shadow-sm font-extrabold"
+                        ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm font-extrabold"
                         : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                     }`}
                   >
@@ -1006,7 +1039,7 @@ export default function InteractiveMap() {
                               {formatRegionLabel(reg)}
                             </span>
                             {isActive && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded bg-[var(--gold)] text-[#1f160f] font-extrabold uppercase">
+                              <span className="text-[9px] px-1.5 py-0.2 rounded bg-[var(--accent)] text-[var(--accent-foreground)] font-extrabold uppercase">
                                 {t("map_badge_active", "Actif")}
                               </span>
                             )}
@@ -1084,28 +1117,28 @@ export default function InteractiveMap() {
                           onClick={() => handleDivisionSelect(div)}
                           className={`w-full p-2.5 rounded-xl border text-start transition-all cursor-pointer flex items-center justify-between gap-3 ${
                             isSelected
-                              ? "bg-[#b81428] !text-white border-[#b81428] shadow-md scale-[1.01]"
+                              ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] shadow-md scale-[1.01]"
                               : "bg-[var(--background)]/70 border-[var(--gold)]/20 hover:border-[var(--gold)] hover:bg-[var(--gold)]/10 text-[var(--foreground)]"
                           }`}
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <Landmark className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "text-amber-200" : "text-[var(--gold)]"}`} />
+                              <Landmark className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "text-[var(--gold-soft)]" : "text-[var(--gold)]"}`} />
                               <span className="text-xs font-bold leading-tight truncate">
                                 {div.name}
                               </span>
                               {showArabicSub && div.arabicName && (
-                                <span className={`text-[10px] font-arabic ${isSelected ? "text-amber-200" : "text-[var(--gold)]"}`}>
+                                <span className={`text-[10px] font-arabic ${isSelected ? "text-[var(--gold-soft)]" : "text-[var(--gold)]"}`}>
                                   ({div.arabicName})
                                 </span>
                               )}
                             </div>
-                            <div className={`text-[10px] truncate mt-0.5 ${isSelected ? "text-rose-100" : "text-[var(--muted-foreground)]"}`}>
+                            <div className={`text-[10px] truncate mt-0.5 ${isSelected ? "text-[var(--primary-foreground)]/90" : "text-[var(--muted-foreground)]"}`}>
                               {t("map_seat_prefix", "Siège :")} {div.chefLieu || div.seat} · {div.description}
                             </div>
                           </div>
                           <span className={`text-[9px] font-mono px-2 py-0.5 rounded-full shrink-0 font-bold ${
-                            isSelected ? "bg-white/20 text-white" : "bg-[var(--gold)]/15 text-[var(--gold)]"
+                            isSelected ? "bg-[var(--primary-foreground)]/20 text-[var(--primary-foreground)]" : "bg-[var(--gold)]/15 text-[var(--gold)]"
                           }`}>
                             {(div.historicalTribes || []).length > 0
                               ? tf("map_tribes_count_badge", "{count} tribus", {
@@ -1148,27 +1181,27 @@ export default function InteractiveMap() {
                           onClick={() => handleGovSelect(gov)}
                           className={`w-full p-2.5 rounded-xl border text-start transition-all cursor-pointer flex items-center justify-between gap-3 ${
                             isSelected
-                              ? "bg-[#b81428] !text-white border-[#b81428] shadow-md scale-[1.01]"
+                              ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] shadow-md scale-[1.01]"
                               : "bg-[var(--background)]/70 border-[var(--gold)]/20 hover:border-[var(--gold)] hover:bg-[var(--gold)]/10 text-[var(--foreground)]"
                           }`}
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <MapPin className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "text-amber-200" : "text-[var(--gold)]"}`} />
+                              <MapPin className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "text-[var(--gold-soft)]" : "text-[var(--gold)]"}`} />
                               <span className="text-xs font-bold leading-tight truncate">
                                 {govLabel}
                               </span>
                             </div>
-                            <div className={`text-[10px] truncate mt-0.5 ${isSelected ? "text-rose-100" : "text-[var(--muted-foreground)]"}`}>
+                            <div className={`text-[10px] truncate mt-0.5 ${isSelected ? "text-[var(--primary-foreground)]/90" : "text-[var(--muted-foreground)]"}`}>
                               {enrichment?.caidatHistorique || formatRegionLabel(gov.region)} · {enrichment?.chefLieu || t("map_country_tunisia", "Tunisie")}
                             </div>
                           </div>
 
                           <div className="text-end shrink-0">
-                            <span className={`text-[10px] font-mono font-bold block ${isSelected ? "text-amber-200" : "text-[var(--gold)]"}`}>
+                            <span className={`text-[10px] font-mono font-bold block ${isSelected ? "text-[var(--gold-soft)]" : "text-[var(--gold)]"}`}>
                               {gov.population}
                             </span>
-                            <span className={`text-[9px] block ${isSelected ? "text-white/80" : "text-[var(--muted-foreground)]"}`}>
+                            <span className={`text-[9px] block ${isSelected ? "text-[var(--primary-foreground)]/85" : "text-[var(--muted-foreground)]"}`}>
                               {t("map_hab_short", "hab.")}
                             </span>
                           </div>
@@ -1224,29 +1257,29 @@ export default function InteractiveMap() {
                         onClick={() => handleTribeSelect(tribe)}
                         className={`w-full p-2.5 rounded-xl border text-start transition-all cursor-pointer flex items-center justify-between gap-2 ${
                           isSelected
-                            ? "bg-[#b81428] !text-white border-[#b81428] shadow-md scale-[1.01]"
+                            ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] shadow-md scale-[1.01]"
                             : "bg-[var(--background)]/70 border-[var(--gold)]/20 hover:border-[var(--gold)] hover:bg-[var(--gold)]/10 text-[var(--foreground)]"
                         }`}
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <Shield className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "text-amber-200" : "text-[var(--gold)]"}`} />
+                            <Shield className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "text-[var(--gold-soft)]" : "text-[var(--gold)]"}`} />
                             <span className="text-xs font-bold leading-tight truncate">
                               {tribe.name}
                             </span>
                             {showArabicSub && tribe.arabicName && (
-                              <span className={`text-[10px] font-arabic ${isSelected ? "text-white/90" : "text-[var(--gold)]"}`}>
+                              <span className={`text-[10px] font-arabic ${isSelected ? "text-[var(--primary-foreground)]/90" : "text-[var(--gold)]"}`}>
                                 ({tribe.arabicName})
                               </span>
                             )}
                           </div>
-                          <div className={`text-[10px] truncate mt-0.5 ${isSelected ? "text-rose-100" : "text-[var(--muted-foreground)]"}`}>
+                          <div className={`text-[10px] truncate mt-0.5 ${isSelected ? "text-[var(--primary-foreground)]/90" : "text-[var(--muted-foreground)]"}`}>
                             {tribe.capital} · {tribe.caidat1881}
                           </div>
                         </div>
 
                         <span className={`text-[9px] font-mono px-2 py-0.5 rounded-full shrink-0 font-bold ${
-                          isSelected ? "bg-white/20 text-white" : "bg-[var(--gold)]/15 text-[var(--gold)]"
+                          isSelected ? "bg-[var(--primary-foreground)]/20 text-[var(--primary-foreground)]" : "bg-[var(--gold)]/15 text-[var(--gold)]"
                         }`}>
                           {tf("map_clans_count", "{count} clans", {
                             count: tribe.fractions.length,
@@ -1295,7 +1328,7 @@ export default function InteractiveMap() {
                               {era.title}
                             </span>
                             {isActive && (
-                              <span className="text-[9px] px-2 py-0.5 rounded bg-[var(--gold)] text-[#1f160f] font-extrabold uppercase">
+                              <span className="text-[9px] px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-foreground)] font-extrabold uppercase">
                                 {t("map_era_displayed", "Affichée")}
                               </span>
                             )}
@@ -1358,7 +1391,7 @@ export default function InteractiveMap() {
                     onClick={() => setTileStyle(key)}
                     className={`py-1 px-1 rounded-lg text-[0.62rem] font-bold uppercase transition-all cursor-pointer text-center truncate ${
                       tileStyle === key
-                        ? "bg-[var(--gold)] text-[#1f160f] font-extrabold shadow-xs"
+                        ? "bg-[var(--accent)] text-[var(--accent-foreground)] font-extrabold shadow-xs"
                         : "bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] border border-[var(--border)]"
                     }`}
                   >
@@ -1409,7 +1442,7 @@ export default function InteractiveMap() {
                     onClick={() => setShowDevletEmpire(!showDevletEmpire)}
                     className={`text-[0.65rem] py-1 px-2 rounded-lg font-bold transition-all cursor-pointer border ${
                       showDevletEmpire
-                        ? "bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/40"
+                        ? "bg-amber-500/20 text-amber-900 dark:text-amber-200 border-amber-500/40"
                         : "bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)]"
                     }`}
                     title={t("map_devlet_toggle_title", "Afficher / Masquer l'étendue de l'Empire / Devlet")}
@@ -1429,7 +1462,7 @@ export default function InteractiveMap() {
                   onClick={() => setShowCountryBorders(!showCountryBorders)}
                   className={`text-[0.65rem] py-1 px-2 rounded-lg font-bold transition-all cursor-pointer border ${
                     showCountryBorders
-                      ? "bg-rose-500/20 text-rose-800 dark:text-rose-300 border-rose-500/40"
+                      ? "bg-rose-500/20 text-rose-900 dark:text-rose-200 border-rose-500/40"
                       : "bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)]"
                   }`}
                   title={t("map_borders_toggle_title", "Afficher / Masquer les frontières de la Tunisie à cette époque")}
@@ -1524,7 +1557,7 @@ export default function InteractiveMap() {
             zoomControl={false}
             attributionControl={false}
             className="h-full w-full"
-            style={{ background: "#e8e0d0" }}
+            style={{ background: "var(--parchment-deep)" }}
           >
             <MapFlyController
               coords={flyTarget.coords}
@@ -1554,10 +1587,10 @@ export default function InteractiveMap() {
               >
                 <Tooltip sticky>
                   <div dir={isRtl ? "rtl" : "ltr"} className="text-start font-sans">
-                    <div className="font-extrabold text-xs text-[#b45309]">
+                    <div className="font-extrabold text-xs text-[var(--gold)]">
                       {selectedEra.devletName}
                     </div>
-                    <div className="text-[10px] text-[#78350f]">
+                    <div className="text-[10px] text-[var(--muted-foreground)]">
                       {tf("map_devlet_extent_period", "Étendue générale de l'Empire / Califat ({period})", {
                         period: selectedEra.displayPeriod,
                       })}
@@ -1579,10 +1612,10 @@ export default function InteractiveMap() {
               >
                 <Tooltip sticky>
                   <div dir={isRtl ? "rtl" : "ltr"} className="text-start font-sans">
-                    <div className="font-extrabold text-xs text-[#9f1239]">
+                    <div className="font-extrabold text-xs text-[var(--primary)]">
                       {selectedEra.tunisiaEntityName}
                     </div>
-                    <div className="text-[10px] text-[#881337]">
+                    <div className="text-[10px] text-[var(--muted-foreground)]">
                       {selectedEra.title} ({selectedEra.displayPeriod})
                     </div>
                   </div>
@@ -1608,11 +1641,11 @@ export default function InteractiveMap() {
                   >
                     <Popup>
                       <div dir={isRtl ? "rtl" : "ltr"} className="p-1 max-w-[220px] text-start space-y-1">
-                        <div className="font-bold text-sm text-[#9f1239]">{site.name}</div>
+                        <div className="font-bold text-sm text-[var(--primary)]">{site.name}</div>
                         {showArabicSub && site.arabicName && (
-                          <div className="text-xs font-arabic text-[#b8860b]">{site.arabicName}</div>
+                          <div className="text-xs font-arabic text-[var(--gold)]">{site.arabicName}</div>
                         )}
-                        <p className="text-xs text-[#2b2118]">{site.role}</p>
+                        <p className="text-xs text-[var(--popover-foreground)]">{site.role}</p>
                         <button
                           type="button"
                           onClick={() => setFlyTarget({ coords: site.coords, zoom: site.zoomLevel || 13, trigger: Date.now() })}
@@ -1641,11 +1674,11 @@ export default function InteractiveMap() {
                   >
                     <Tooltip direction="top" offset={[0, -10]}>
                       <div dir={isRtl ? "rtl" : "ltr"} className="text-start font-sans">
-                        <div className="font-bold text-xs text-[#9f1239]">{div.name}</div>
+                        <div className="font-bold text-xs text-[var(--primary)]">{div.name}</div>
                         {showArabicSub && div.arabicName && (
-                          <div className="text-[10px] font-arabic text-[#b45309]">{div.arabicName}</div>
+                          <div className="text-[10px] font-arabic text-[var(--gold)]">{div.arabicName}</div>
                         )}
-                        <div className="text-[9px] text-[#4b5563]">
+                        <div className="text-[9px] text-[var(--muted-foreground)]">
                           {t("map_cheflieu_prefix", "Chef-lieu :")} {div.chefLieu || div.seat}
                         </div>
                       </div>
@@ -1676,11 +1709,11 @@ export default function InteractiveMap() {
                   >
                     <Tooltip sticky>
                       <div dir={isRtl ? "rtl" : "ltr"} className="text-start">
-                        <div className="font-bold text-xs text-[#1e1610]">
+                        <div className="font-bold text-xs text-[var(--popover-foreground)]">
                           {t("map_tribe_prefix", "Tribu")} {tribe.name}
                           {showArabicSub && tribe.arabicName ? ` (${tribe.arabicName})` : ""}
                         </div>
-                        <div className="text-[10px] text-[#5c4938]">{tribe.caidat1881}</div>
+                        <div className="text-[10px] text-[var(--muted-foreground)]">{tribe.caidat1881}</div>
                       </div>
                     </Tooltip>
                   </Polygon>
@@ -1703,14 +1736,14 @@ export default function InteractiveMap() {
               >
                 <Tooltip permanent direction="top" offset={[0, -20]}>
                   <div dir={isRtl ? "rtl" : "ltr"} className="text-center font-sans p-1">
-                    <div className="font-extrabold text-[10px] text-[#78350f] uppercase tracking-wider">
+                    <div className="font-extrabold text-[10px] text-[var(--muted-foreground)] uppercase tracking-wider">
                       {t("map_whereabouts_tooltip_title", "Foyer & Implantation Tribale")}
                     </div>
-                    <div className="font-bold text-xs text-[#b45309]">
+                    <div className="font-bold text-xs text-[var(--gold)]">
                       {selectedTribe.name}
                       {showArabicSub && selectedTribe.arabicName ? ` (${selectedTribe.arabicName})` : ""}
                     </div>
-                    <div className="text-[9px] text-[#92400e]">
+                    <div className="text-[9px] text-[var(--muted-foreground)]">
                       {selectedTribe.capital} · {selectedTribe.caidat1881}
                     </div>
                   </div>
@@ -1756,7 +1789,7 @@ export default function InteractiveMap() {
                     <Tooltip direction="top" offset={[0, -10]}>
                       <span
                         dir={isRtl ? "rtl" : "ltr"}
-                        className="font-display font-bold text-sm !text-[#1e1610]"
+                        className="font-display font-bold text-sm !text-[var(--popover-foreground)]"
                       >
                         {govLabel}
                       </span>
@@ -1764,25 +1797,25 @@ export default function InteractiveMap() {
                     <Popup>
                       <div
                         dir={isRtl ? "rtl" : "ltr"}
-                        className="p-1.5 max-w-[250px] !text-[#1e1610] text-start space-y-1.5"
+                        className="p-1.5 max-w-[250px] !text-[var(--popover-foreground)] text-start space-y-1.5"
                       >
-                        <div className="flex items-center justify-between border-b border-[#e8d5b5] pb-1">
+                        <div className="flex items-center justify-between border-b border-[var(--border)] pb-1">
                           <div className="flex items-center gap-1.5">
-                            <Building2 className="w-4 h-4 text-[#9f1239] shrink-0" />
-                            <h4 className="font-display font-bold text-base !text-[#9f1239]">
+                            <Building2 className="w-4 h-4 text-[var(--primary)] shrink-0" />
+                            <h4 className="font-display font-bold text-base !text-[var(--primary)]">
                               {govLabel}
                             </h4>
                           </div>
-                          <div className="flex items-center gap-1 text-[10px] font-mono font-bold text-[#b8860b]">
-                            <Users className="w-3 h-3 text-[#b8860b]" />
+                          <div className="flex items-center gap-1 text-[10px] font-mono font-bold text-[var(--gold)]">
+                            <Users className="w-3 h-3 text-[var(--gold)]" />
                             <span>{gov.population}</span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px] text-[#5c4938] leading-tight">
-                          <History className="w-3 h-3 text-[#b8860b] shrink-0" />
+                        <div className="flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground)] leading-tight">
+                          <History className="w-3 h-3 text-[var(--gold)] shrink-0" />
                           <span>{enrichment?.caidatHistorique || formatRegionLabel(gov.region)}</span>
                         </div>
-                        <p className="text-xs !text-[#2b2118] leading-relaxed line-clamp-3">
+                        <p className="text-xs !text-[var(--popover-foreground)] leading-relaxed line-clamp-3">
                           {t(`gov_desc_${gov.id}`)}
                         </p>
                       </div>
@@ -1925,7 +1958,7 @@ export default function InteractiveMap() {
                       onClick={() => setGovDossierTab(tab.id as any)}
                       className={`py-1.5 px-1 rounded-lg text-[0.65rem] font-bold transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
                         isActive
-                          ? "bg-[var(--gold)] text-[#1f160f] shadow-sm font-extrabold"
+                          ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm font-extrabold"
                           : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                       }`}
                       title={tab.label}
@@ -1976,7 +2009,7 @@ export default function InteractiveMap() {
                       onClick={() => setEraDossierTab(tab.id as any)}
                       className={`py-1.5 px-0.5 rounded-lg text-[0.62rem] font-bold transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
                         isActive
-                          ? "bg-[var(--gold)] text-[#1f160f] shadow-sm font-extrabold"
+                          ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm font-extrabold"
                           : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                       }`}
                       title={tab.label}
@@ -2021,7 +2054,7 @@ export default function InteractiveMap() {
                       onClick={() => setGlobalDossierTab(tab.id as any)}
                       className={`py-1.5 px-1 rounded-lg text-[0.65rem] font-bold transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
                         isActive
-                          ? "bg-[var(--gold)] text-[#1f160f] shadow-sm font-extrabold"
+                          ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm font-extrabold"
                           : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                       }`}
                       title={tab.label}
@@ -2373,7 +2406,7 @@ export default function InteractiveMap() {
                               <button
                                 type="button"
                                 onClick={() => handleTribeSelect(tr)}
-                                className="w-full py-1 rounded-lg text-[0.65rem] font-bold border border-[var(--gold)]/40 hover:bg-[var(--gold)] hover:text-[#1f160f] transition flex items-center justify-center gap-1 cursor-pointer"
+                                className="w-full py-1 rounded-lg text-[0.65rem] font-bold border border-[var(--gold)]/40 hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)] transition flex items-center justify-center gap-1 cursor-pointer"
                               >
                                 <MapPin className="h-3 w-3" />
                                 <span>{t("map_era_trace_homeland_btn", "Tracer le Foyer sur la Carte")}</span>
@@ -2457,7 +2490,7 @@ export default function InteractiveMap() {
                   <div className="p-3 rounded-xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 space-y-1.5 shadow-xs">
                     <div className="flex items-center justify-between text-[10px] font-bold text-[var(--gold)] uppercase">
                       <span>{t("map_tribe_square_title", "Carré & Foyer Géographique")}</span>
-                      <span className="font-mono text-[9px] bg-amber-500/20 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded font-extrabold">
+                      <span className="font-mono text-[9px] bg-amber-500/20 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded font-extrabold">
                         {t("map_tribe_square_active_tag", "Tracé Doré Actif")}
                       </span>
                     </div>
@@ -2676,7 +2709,7 @@ export default function InteractiveMap() {
                               <button
                                 type="button"
                                 onClick={() => handleTribeSelect(tr)}
-                                className="w-full py-1 rounded-lg text-[0.65rem] font-bold border border-[var(--gold)]/40 hover:bg-[var(--gold)] hover:text-[#1f160f] transition flex items-center justify-center gap-1 cursor-pointer"
+                                className="w-full py-1 rounded-lg text-[0.65rem] font-bold border border-[var(--gold)]/40 hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)] transition flex items-center justify-center gap-1 cursor-pointer"
                               >
                                 <MapPin className="h-3 w-3" />
                                 <span>{t("map_gov_trace_tribe_btn", "Tracer le Carré de la Tribu sur la Carte")}</span>

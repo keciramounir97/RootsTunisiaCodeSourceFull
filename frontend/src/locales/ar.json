@@ -11307,5 +11307,8 @@
   "legacy.social_credentials_page_url": "رابط الصفحة العامة",
   "legacy.social_credentials_sync_hint": "تظهر روابط الصفحات في مساحة الشبكات للأعضاء وعلى لوحة التحكم.",
   "legacy.map_sources_visit": "زيارة الأرشيف",
-  "legacy.map_sources_open_link": "فتح في تبويب جديد"
+  "legacy.map_sources_open_link": "فتح في تبويب جديد",
+  "map_cote_reference_only": "مرجع أرشيفي",
+  "map_gov_archives_readonly": "الأرصدة الوثائقية لولاية {gov} — اطلاع إرشادي",
+  "map_footer_archives_btn": "الأرشيف"
 }

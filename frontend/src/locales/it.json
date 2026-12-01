@@ -11307,5 +11307,8 @@
   "legacy.social_credentials_page_url": "Public page URL",
   "legacy.social_credentials_sync_hint": "Page URLs appear on the member Social Hub and dashboard.",
   "legacy.map_sources_visit": "Visit archive",
-  "legacy.map_sources_open_link": "Open in a new tab"
+  "legacy.map_sources_open_link": "Open in a new tab",
+  "map_cote_reference_only": "Riferimento archivistico",
+  "map_gov_archives_readonly": "Fondi documentari di {gov} — consultazione informativa",
+  "map_footer_archives_btn": "Archivi"
 }

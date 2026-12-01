@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, beforeAll } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import InteractiveMap from "../InteractiveMap";
@@ -6,7 +6,7 @@ import TunisiaGovernoratesMap from "../../components/TunisiaGovernoratesMap";
 import MaghrebTribesMap from "../../components/MaghrebTribesMap";
 import { TranslationProvider } from "../../context/TranslationContext";
 import { AuthContext, type User } from "../../admin/components/AuthContext";
-import { SUPPORTED_LOCALES, isRtlLocale, tForLocale } from "../../utils/translations";
+import { SUPPORTED_LOCALES, ensureLocaleLoaded, isRtlLocale, tForLocale } from "../../utils/translations";
 import { getLocalizedGovEnrichment } from "../../data/govArchivalEnrichmentLocales";
 import { getLocalizedTribes } from "../../data/historicalMapLocales";
 import { buildDefaultPeriodCards } from "../../utils/periodsCmsConfig";
@@ -98,6 +98,10 @@ const renderWithProviders = (
   );
 
 describe("Interactive Map, TunisiaGovernoratesMap & MaghrebTribesMap 6-Language & RTL Suite", () => {
+  beforeAll(async () => {
+    await Promise.all(SUPPORTED_LOCALES.map((loc) => ensureLocaleLoaded(loc)));
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();

@@ -952,7 +952,7 @@ export default function TunisiaGovernoratesMap({
                 onClick={() => handleRegionClick(reg)}
                 className={`rounded-md px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.12em] transition-all cursor-pointer border ${
                   isActive
-                    ? "bg-[#b81428] !text-white border-[#b81428] shadow-md"
+                    ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] shadow-md"
                     : "bg-[var(--card)] text-[var(--foreground)] border-[var(--gold)]/40 hover:border-[var(--gold)] hover:bg-[var(--gold)]/15"
                 }`}
               >
@@ -984,7 +984,7 @@ export default function TunisiaGovernoratesMap({
                     onClick={() => setTileStyle(key)}
                     className={`rounded px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
                       tileStyle === key
-                        ? "bg-[#d9a441] !text-[#1f160f] shadow-sm"
+                        ? "bg-[var(--accent)] !text-[var(--accent-foreground)] shadow-sm"
                         : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                     }`}
                   >
@@ -1003,7 +1003,7 @@ export default function TunisiaGovernoratesMap({
               zoomControl
               attributionControl={false}
               className="h-full w-full z-0"
-              style={{ background: "#e8e0d0" }}
+              style={{ background: "var(--parchment-deep)" }}
             >
               <MapCenterController coords={mapView.coords} zoom={mapView.zoom} />
               <MapZoomLocalizer
@@ -1238,9 +1238,9 @@ export default function TunisiaGovernoratesMap({
                         onClick={() => handleRegionClick(reg)}
                         className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${
                           isActive
-                            ? "bg-[#b81428] !text-white border-[#b81428] shadow-md scale-[1.02]"
+                            ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] shadow-md scale-[1.02]"
                             : isParentOfSelected
-                            ? "bg-[#d9a441] !text-[#1f160f] border-[#d9a441] font-extrabold shadow-sm"
+                            ? "bg-[var(--accent)] !text-[var(--accent-foreground)] border-[#d9a441] font-extrabold shadow-sm"
                             : "bg-[var(--card)] text-[var(--foreground)] border-[var(--gold)]/35 hover:border-[var(--gold)] hover:bg-[var(--gold)]/15"
                         }`}
                       >
@@ -1290,7 +1290,7 @@ export default function TunisiaGovernoratesMap({
                         onClick={() => handleGovSelect(g)}
                         className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer border flex items-center gap-1 ${
                           isSelected
-                            ? "bg-[#b81428] !text-white border-[#b81428] font-bold shadow-md scale-105"
+                            ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-bold shadow-md scale-105"
                             : "bg-[var(--card)] text-[var(--foreground)] border-[var(--gold)]/30 hover:border-[var(--gold)] hover:bg-[var(--gold)]/15"
                         }`}
                       >
@@ -1370,7 +1370,7 @@ export default function TunisiaGovernoratesMap({
                       onClick={() => setTileStyle(key)}
                       className={`rounded px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
                         tileStyle === key
-                          ? "bg-[#d9a441] !text-[#1f160f] shadow-sm"
+                          ? "bg-[var(--accent)] !text-[var(--accent-foreground)] shadow-sm"
                           : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                       }`}
                     >
@@ -1383,7 +1383,7 @@ export default function TunisiaGovernoratesMap({
               <Link
                 to="/interactive-map"
                 title={hasPaidAccess ? t("map_open_full_page", "Ouvrir la Carte Interactive Complète") : t("map_freemium_unlock_cta", "Débloquer la Carte Complète (Paliers 1 & 2)")}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-[var(--gold)]/40 bg-[var(--gold)]/10 px-2.5 py-1.5 text-[0.68rem] font-bold text-[var(--gold)] hover:bg-[var(--gold)] hover:text-[#1f160f] transition-colors"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-[var(--gold)]/40 bg-[var(--gold)]/10 px-2.5 py-1.5 text-[0.68rem] font-bold text-[var(--gold)] hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)] transition-colors"
               >
                 {hasPaidAccess ? <Maximize2 className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
                 <span>{hasPaidAccess ? t("map_full_page_short", "Pleine Page") : t("map_full_version_short", "Version Complète")}</span>
@@ -1400,7 +1400,7 @@ export default function TunisiaGovernoratesMap({
               zoomControl={true}
               attributionControl={false}
               className="h-full w-full z-0"
-              style={{ background: "#e8e0d0" }}
+              style={{ background: "var(--parchment-deep)" }}
             >
               <MapCenterController coords={mapView.coords} zoom={mapView.zoom} />
               <MapZoomLocalizer
@@ -1427,19 +1427,19 @@ export default function TunisiaGovernoratesMap({
                     }}
                   >
                     <Tooltip direction="top" offset={[0, -10]}>
-                      <span dir={isRtl ? "rtl" : "ltr"} className="font-display font-bold text-sm !text-[#1e1610]">
+                      <span dir={isRtl ? "rtl" : "ltr"} className="font-display font-bold text-sm !text-[var(--popover-foreground)]">
                         {govLabel}
                       </span>
                     </Tooltip>
                     <Popup>
-                      <div dir={isRtl ? "rtl" : "ltr"} className="p-1.5 max-w-[230px] !text-[#1e1610] text-start">
-                        <h4 className="font-display font-bold text-base !text-[#9f1239]">
+                      <div dir={isRtl ? "rtl" : "ltr"} className="p-1.5 max-w-[230px] !text-[var(--popover-foreground)] text-start">
+                        <h4 className="font-display font-bold text-base !text-[var(--primary)]">
                           {govLabel}
                         </h4>
-                        <p className="text-xs font-semibold !text-[#5c4938] mt-0.5">
+                        <p className="text-xs font-semibold !text-[var(--muted-foreground)] mt-0.5">
                           {formatRegionLabel(gov.region)} · {gov.population} {t("inhabitants")}
                         </p>
-                        <p className="text-xs !text-[#2b2118] mt-2 leading-relaxed">
+                        <p className="text-xs !text-[var(--popover-foreground)] mt-2 leading-relaxed">
                           {t(`gov_desc_${gov.id}`)}
                         </p>
                         <button
@@ -1491,7 +1491,7 @@ export default function TunisiaGovernoratesMap({
                     }}
                     className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer border ${
                       selectedId === g.id
-                        ? "bg-[#b81428] !text-white border-[#b81428] font-bold shadow-sm"
+                        ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-bold shadow-sm"
                         : "bg-[var(--background)] text-[var(--foreground)] border-[var(--gold)]/35 hover:border-[var(--gold)] hover:bg-[var(--gold)]/15"
                     }`}
                   >

@@ -5261,4 +5261,102 @@ table.easy-admin-table tr:hover td, table.admin-table tr:hover td {
   text-shadow: 1px 1px 3px rgba(17, 17, 17, 0.8), 0 0 6px rgba(17, 17, 17, 0.6) !important;
 }
 
+/* =========================================================================
+   Interactive Map (Leaflet) Theme & WCAG AA/AAA Contrast Rules
+   ========================================================================= */
+.leaflet-container {
+  background: var(--parchment-deep) !important;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--popover) !important;
+  color: var(--popover-foreground) !important;
+  border: 1px solid var(--border);
+  box-shadow: var(--box-shadow);
+}
+
+.leaflet-popup-content {
+  color: var(--popover-foreground);
+}
+
+.leaflet-popup-close-button {
+  color: var(--muted-foreground) !important;
+}
+
+.leaflet-popup-close-button:hover {
+  color: var(--foreground) !important;
+}
+
+.leaflet-tooltip {
+  background: var(--popover) !important;
+  color: var(--popover-foreground) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--box-shadow) !important;
+}
+
+.leaflet-tooltip-top::before {
+  border-top-color: var(--popover) !important;
+}
+
+.leaflet-tooltip-bottom::before {
+  border-bottom-color: var(--popover) !important;
+}
+
+.leaflet-tooltip-left::before {
+  border-left-color: var(--popover) !important;
+}
+
+.leaflet-tooltip-right::before {
+  border-right-color: var(--popover) !important;
+}
+
+.leaflet-bar {
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--box-shadow) !important;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:link,
+.leaflet-bar a:visited {
+  background-color: var(--card) !important;
+  color: var(--foreground) !important;
+  border-bottom-color: var(--border) !important;
+}
+
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+  background-color: var(--muted) !important;
+  color: var(--gold) !important;
+}
+
+.leaflet-control-attribution {
+  background: color-mix(in oklab, var(--card) 88%, transparent) !important;
+  color: var(--muted-foreground) !important;
+}
+
+.leaflet-control-attribution a {
+  color: var(--gold) !important;
+}
+
+.maghreb-popup-content h4 {
+  color: var(--primary);
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.maghreb-popup-content p {
+  color: var(--popover-foreground);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  margin: 0.25rem 0;
+}
+
+.maghreb-popup-content strong {
+  color: var(--gold);
+}
+
+
 
