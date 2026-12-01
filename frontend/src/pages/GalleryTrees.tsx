@@ -237,9 +237,9 @@ export default function GalleryTrees() {
       }
     >
       <div className="w-full space-y-8">
-        {/* Search & Filters */}
-        <div className="surface-card p-4 sm:p-5 rounded-lg border border-[var(--gold)]/35 bg-[var(--card)]/95 shadow-md flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-          <div className="relative w-full md:w-80">
+        {/* Search Bar */}
+        <div className="surface-card p-4 sm:p-5 rounded-lg border border-[var(--gold)]/35 bg-[var(--card)]/95 shadow-md">
+          <div className="relative w-full">
             <Search className="w-4 h-4 text-[var(--muted-foreground)] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -257,24 +257,6 @@ export default function GalleryTrees() {
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
-          </div>
-
-          <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-1 scrollbar-thin">
-            <Filter className="w-4 h-4 text-[var(--gold)] shrink-0" />
-            {governorateOptions.map((govOpt) => (
-              <button
-                key={govOpt.key}
-                type="button"
-                onClick={() => setSelectedGov(govOpt.key)}
-                className={`px-3 py-1.5 rounded-full text-xs font-serif whitespace-nowrap transition-all cursor-pointer ${
-                  selectedGov === govOpt.key
-                    ? "bg-[var(--gold)] text-[#1f160f] font-bold shadow-sm"
-                    : "bg-[var(--background)] text-[var(--foreground)]/80 hover:bg-[var(--gold)]/15 border border-[var(--border)]"
-                }`}
-              >
-                {t(govOpt.labelKey)}
-              </button>
-            ))}
           </div>
         </div>
 

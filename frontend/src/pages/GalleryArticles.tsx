@@ -451,36 +451,6 @@ export default function GalleryArticles() {
           </button>
         </div>
 
-        {/* Category Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
-          <Filter className="w-4 h-4 text-[var(--gold)] shrink-0 me-1" />
-          <button
-            type="button"
-            onClick={() => setSelectedCategory("all")}
-            className={`px-3 py-1.5 rounded-full text-xs font-serif whitespace-nowrap transition-all cursor-pointer ${
-              selectedCategory === "all"
-                ? "bg-[var(--gold)] text-[#1f160f] font-bold shadow-sm"
-                : "bg-[var(--card)] text-[var(--foreground)]/80 hover:bg-[var(--gold)]/15 border border-[var(--border)]"
-            }`}
-          >
-            {t("all_articles_count", "Tous les articles")} ({posts.length})
-          </button>
-          {ARTICLE_CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setSelectedCategory(cat.fallback)}
-              className={`px-3 py-1.5 rounded-full text-xs font-serif whitespace-nowrap transition-all cursor-pointer ${
-                selectedCategory === cat.fallback
-                  ? "bg-[var(--gold)] text-[#1f160f] font-bold shadow-sm"
-                  : "bg-[var(--card)] text-[var(--foreground)]/80 hover:bg-[var(--gold)]/15 border border-[var(--border)]"
-              }`}
-            >
-              {t(cat.id, cat.fallback)}
-            </button>
-          ))}
-        </div>
-
         {/* ENHANCED POST CREATOR WITH ATTACHED SOURCES */}
         {showCreate && (
           <div className="surface-card frame-gold p-6 sm:p-8 rounded-2xl bg-[var(--card)] shadow-xl border-2 border-[var(--gold)]/60 space-y-5 animate-in fade-in duration-200 text-start">

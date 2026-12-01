@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { galleryImageFallbackCandidates } from "../utils/gallerySocial";
 
 type GalleryLike = {
@@ -23,7 +23,7 @@ type Props = {
 
 /**
  * Tries primary src, then path/API fallbacks derived from the gallery item.
- * Avoids hardcoding hostnames or filenames.
+ * Hides itself cleanly if every candidate fails so no broken image icon is ever shown.
  */
 export default function ResilientMediaImage({
   src,
@@ -39,12 +39,30 @@ export default function ResilientMediaImage({
     [src, item, fallbackSrc],
   );
   const [index, setIndex] = useState(0);
+  const [exhausted, setExhausted] = useState(false);
+  const notifiedRef = useRef(false);
 
   useEffect(() => {
     setIndex(0);
-  }, [src, item?.id, item?.image_path, item?.imageUrl, item?.image_url]);
+    setExhausted(candidates.length === 0);
+    notifiedRef.current = false;
+  }, [src, item?.id, item?.image_path, item?.imageUrl, item?.image_url, candidates.length]);
 
-  const current = candidates[Math.min(index, Math.max(candidates.length - 1, 0))] || fallbackSrc || src;
+  useEffect(() => {
+    if (exhausted && !notifiedRef.current) {
+      notifiedRef.current = true;
+      onExhausted?.();
+    }
+  }, [exhausted, onExhausted]);
+
+  if (exhausted || candidates.length === 0) {
+    return null;
+  }
+
+  const current = candidates[Math.min(index, candidates.length - 1)] || fallbackSrc || src;
+  if (!current) {
+    return null;
+  }
 
   return (
     <img
@@ -55,14 +73,11 @@ export default function ResilientMediaImage({
       fetchPriority={loading === "eager" ? "high" : "auto"}
       className={className}
       onError={() => {
-        setIndex((prev) => {
-          const next = prev + 1;
-          if (next >= candidates.length) {
-            onExhausted?.();
-            return prev;
-          }
-          return next;
-        });
+        if (index + 1 >= candidates.length) {
+          setExhausted(true);
+        } else {
+          setIndex((prev) => prev + 1);
+        }
       }}
     />
   );

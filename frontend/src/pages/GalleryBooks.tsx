@@ -218,9 +218,9 @@ export default function GalleryBooks() {
       }
     >
       <div className="w-full space-y-8">
-        {/* Search & Category Filter */}
-        <div className="surface-card p-4 sm:p-5 rounded-lg border border-[var(--gold)]/35 bg-[var(--card)]/95 shadow-md flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-          <div className="relative w-full md:w-80">
+        {/* Search Bar */}
+        <div className="surface-card p-4 sm:p-5 rounded-lg border border-[var(--gold)]/35 bg-[var(--card)]/95 shadow-md">
+          <div className="relative w-full">
             <Search className="w-4 h-4 text-[var(--muted-foreground)] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -229,24 +229,6 @@ export default function GalleryBooks() {
               onChange={(e) => setQuery(e.target.value)}
               className="w-full ps-9 pe-3 py-2 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] outline-none focus:border-[var(--gold)]"
             />
-          </div>
-
-          <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-1 scrollbar-thin">
-            <Filter className="w-4 h-4 text-[var(--gold)] shrink-0" />
-            {categoryOptions.map((catOpt) => (
-              <button
-                key={catOpt.key}
-                type="button"
-                onClick={() => setCategoryFilter(catOpt.key)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-all ${
-                  categoryFilter === catOpt.key
-                    ? "bg-[var(--gold)] text-[#1f160f] shadow-sm font-bold"
-                    : "bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:border-[var(--gold)]"
-                }`}
-              >
-                {t(catOpt.labelKey)}
-              </button>
-            ))}
           </div>
         </div>
 
