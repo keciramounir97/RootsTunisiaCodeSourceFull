@@ -158,7 +158,7 @@ const PLATFORM_LABELS: Record<SocialIconType, Record<string, string>> = {
 export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
   socialLinks: [
     { id: "wa", icon: "whatsapp", url: "", enabled: false },
-    { id: "fb", icon: "facebook", url: "", enabled: false },
+    { id: "fb", icon: "facebook", url: "https://www.facebook.com/rootstunisie/", enabled: true },
     { id: "ig", icon: "instagram", url: "", enabled: false },
     { id: "yt", icon: "youtube", url: "", enabled: false },
   ],

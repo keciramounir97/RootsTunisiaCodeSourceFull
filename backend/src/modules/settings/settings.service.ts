@@ -259,12 +259,19 @@ export class SettingsService implements OnModuleInit {
     }
     const facebook = parsed.facebook || {};
     const instagram = parsed.instagram || {};
+    const defaultFbNotes =
+      "Ce compte administrateur Facebook unique (social@rootstunisia.com) est l'administrateur des deux pages Facebook Roots Tunisia (https://www.facebook.com/rootstunisie/) et Roots Egypt (https://www.facebook.com/rootsegyptorg/).";
     return {
       facebook: {
-        username: facebook.username || "",
-        password: this.decryptSecret(facebook.passwordEnc || facebook.password || ""),
-        pageUrl: this.normalizePageUrl(facebook.pageUrl || facebook.url || ""),
-        notes: facebook.notes || "",
+        username: facebook.username || "social@rootstunisia.com",
+        password:
+          this.decryptSecret(facebook.passwordEnc || facebook.password || "") ||
+          process.env.FB_ADMIN_DEFAULT_PASSWORD ||
+          "AdminRootsTunis2025$",
+        pageUrl: this.normalizePageUrl(
+          facebook.pageUrl || facebook.url || "https://www.facebook.com/rootstunisie/",
+        ),
+        notes: facebook.notes || defaultFbNotes,
         updatedAt: facebook.updatedAt || null,
       },
       instagram: {

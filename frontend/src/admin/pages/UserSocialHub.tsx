@@ -45,7 +45,7 @@ export default function UserSocialHub() {
         const payload = data?.data || data || {};
         setPages({
           facebook: {
-            pageUrl: payload.facebook?.pageUrl || "",
+            pageUrl: payload.facebook?.pageUrl || "https://www.facebook.com/rootstunisie/",
             label: payload.facebook?.label || "Facebook",
           },
           instagram: {

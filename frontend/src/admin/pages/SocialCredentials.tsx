@@ -220,6 +220,35 @@ export default function SocialCredentials() {
               {title}
             </div>
 
+            {key === "facebook" && (
+              <div className="rounded-xl border border-[#1877F2]/30 bg-[#1877F2]/10 p-3 text-xs text-[var(--foreground)] space-y-1.5">
+                <p className="font-semibold">
+                  {t(
+                    "social_credentials_fb_shared_admin",
+                    "Ce compte Facebook unique est administrateur des deux pages officielles : Roots Tunisia et Roots Egypt.",
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-3 text-[11px]">
+                  <a
+                    href="https://www.facebook.com/rootstunisie/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-[#1877F2] hover:underline"
+                  >
+                    Roots Tunisia <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <a
+                    href="https://www.facebook.com/rootsegyptorg/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-[#1877F2] hover:underline"
+                  >
+                    Roots Egypt <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+            )}
+
             <label className="block space-y-1 text-xs">
               <span>{t("social_credentials_page_url", "Public page URL")}</span>
               <div className="flex gap-2">

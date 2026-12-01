@@ -106,7 +106,7 @@ export default function Dashboard() {
       .then((res) => {
         const payload = res.data?.data || res.data || {};
         setSocialPages({
-          facebook: payload.facebook?.pageUrl || "",
+          facebook: payload.facebook?.pageUrl || "https://www.facebook.com/rootstunisie/",
           instagram: payload.instagram?.pageUrl || "",
         });
       })
