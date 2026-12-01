@@ -1251,6 +1251,11 @@ async function bootstrap() {
 
         app.use(cors(corsOptions));
 
+        // Serve /robots.txt on the API host cleanly so bots do not trigger 404 log noise
+        app.use('/robots.txt', (_req: any, res: any) => {
+            res.status(200).type('text/plain; charset=utf-8').send('User-agent: *\nDisallow: /admin\n');
+        });
+
         // Static file serving for uploads
         const uploadsPath = path.join(process.cwd(), 'uploads');
         app.use(
@@ -1345,6 +1350,11 @@ async function bootstrap() {
                 });
             }
             next();
+        });
+
+        // Serve /robots.txt on the API host cleanly so bots do not trigger 404 log noise
+        app.use('/robots.txt', (_req: any, res: any) => {
+            res.status(200).type('text/plain; charset=utf-8').send('User-agent: *\nDisallow: /admin\n');
         });
 
         // Static file serving for uploads & public assets with maxAge caching

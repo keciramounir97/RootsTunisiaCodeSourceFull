@@ -65,13 +65,30 @@ export class GalleryService implements OnModuleInit {
         }
     }
 
+    private isPublicAssetAvailable(row: any): boolean {
+        const raw = String(row?.image_path || '').trim();
+        if (!raw) return false;
+        if (/^https?:\/\//i.test(raw) || raw.startsWith('/assets/')) return true;
+        if (Number(row?.has_image_backup) === 1) return true;
+        if (raw.includes('/uploads/') || raw.startsWith('uploads/')) {
+            const fp = resolveStoredFilePath(raw);
+            return Boolean(fp && fs.existsSync(fp));
+        }
+        return true;
+    }
+
     async listPublic() {
-        return Gallery.query(this.knex)
-            .select('id', 'title', 'description', 'category', 'image_path', 'is_public', 'location', 'year', 'photographer', 'seed_key', 'show_details', 'uploaded_by', 'created_at', 'updated_at')
+        const rows = await Gallery.query(this.knex)
+            .select(
+                'id', 'title', 'description', 'category', 'image_path', 'is_public', 'location', 'year',
+                'photographer', 'seed_key', 'show_details', 'uploaded_by', 'created_at', 'updated_at',
+                this.knex.raw('(CASE WHEN image_data IS NOT NULL AND LENGTH(image_data) > 0 THEN 1 ELSE 0 END) as has_image_backup'),
+            )
             .where('is_public', true)
             .orderBy('created_at', 'desc')
             .withGraphFetched('uploader')
             .modifyGraph('uploader', (builder) => builder.select('id', 'full_name'));
+        return (rows || []).filter((r: any) => this.isPublicAssetAvailable(r));
     }
 
     async getPublic(id: number) {
