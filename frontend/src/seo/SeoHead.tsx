@@ -46,7 +46,10 @@ export default function SeoHead() {
     const description =
       pick(route?.description as LocaleMap | undefined, locale) || "";
     const canonicalHref = absoluteUrl(canonical, locale);
-    const robots = noindex || !route ? "noindex,follow" : "index,follow";
+    const robots =
+      noindex || !route
+        ? "noindex,follow"
+        : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
 
     // Only manage title/description on configured routes; unconfigured routes (like /login) delegate to page <SEO />
     if (hasRouteConfig) {
@@ -78,7 +81,17 @@ export default function SeoHead() {
       }, (el) => el.setAttribute("content", siteVerification));
     }
 
-    const geo = (seo as { geo?: { region?: string; placename?: string; position?: string } }).geo;
+    const bingVerification =
+      (import.meta.env.VITE_BING_SITE_VERIFICATION as string | undefined)?.trim() || "";
+    if (bingVerification) {
+      upsert('meta[name="msvalidate.01"]', () => {
+        const m = document.createElement("meta");
+        m.setAttribute("name", "msvalidate.01");
+        return m;
+      }, (el) => el.setAttribute("content", bingVerification));
+    }
+
+    const geo = (seo as { geo?: { region?: string; placename?: string; position?: string; countryName?: string } }).geo;
     if (geo?.region) {
       upsert('meta[name="geo.region"]', () => {
         const m = document.createElement("meta");
@@ -111,6 +124,14 @@ export default function SeoHead() {
       l.setAttribute("rel", "canonical");
       return l;
     }, (el) => el.setAttribute("href", canonicalHref));
+
+    upsert('link[rel="alternate"][type="text/plain"]', () => {
+      const l = document.createElement("link");
+      l.setAttribute("rel", "alternate");
+      l.setAttribute("type", "text/plain");
+      l.setAttribute("title", "LLM summary");
+      return l;
+    }, (el) => el.setAttribute("href", `${SEO_ORIGIN}/llms.txt`));
 
     document.head
       .querySelectorAll('link[rel="alternate"][data-seo="managed"]')
@@ -163,29 +184,48 @@ export default function SeoHead() {
       }
     }
 
-    const countryName =
-      (seo as { geo?: { countryName?: string } }).geo?.countryName || geo?.placename || "";
+    const countryName = geo?.countryName || geo?.placename || "";
+    const orgCfg = seo.organization as {
+      email?: string;
+      logo?: string;
+      sameAs?: string[];
+      alternateName?: string[];
+    };
+    const orgNode = {
+      "@type": "Organization",
+      "@id": `${SEO_ORIGIN}/#organization`,
+      name: seo.siteName,
+      alternateName: orgCfg?.alternateName,
+      url: `${SEO_ORIGIN}/`,
+      logo: `${SEO_ORIGIN}${orgCfg?.logo || "/logo.svg"}`,
+      email: orgCfg?.email,
+      sameAs: orgCfg?.sameAs?.length ? orgCfg.sameAs : undefined,
+      areaServed: geo?.region
+        ? { "@type": "Country", name: countryName, identifier: geo.region }
+        : undefined,
+      knowsAbout: [
+        "Genealogy",
+        "Family history",
+        "Archives",
+        "Civil registers",
+        `${countryName} history`,
+      ],
+    };
+    const siteNode = {
+      "@type": "WebSite",
+      "@id": `${SEO_ORIGIN}/#website`,
+      name: seo.siteName,
+      url: `${SEO_ORIGIN}/`,
+      inLanguage: SEO_LOCALES,
+      publisher: { "@id": `${SEO_ORIGIN}/#organization` },
+    };
     const jsonLd =
       path === "/"
         ? {
             "@context": "https://schema.org",
             "@graph": [
-              {
-                "@type": "Organization",
-                name: seo.siteName,
-                url: `${SEO_ORIGIN}/`,
-                logo: `${SEO_ORIGIN}${(seo.organization as { logo?: string })?.logo || "/logo-512.png"}`,
-                email: (seo.organization as { email?: string })?.email,
-                areaServed: geo?.region
-                  ? { "@type": "Country", name: countryName, identifier: geo.region }
-                  : undefined,
-              },
-              {
-                "@type": "WebSite",
-                name: seo.siteName,
-                url: `${SEO_ORIGIN}/`,
-                inLanguage: SEO_LOCALES,
-              },
+              orgNode,
+              siteNode,
               ...(geo?.position
                 ? [
                     {
@@ -207,12 +247,20 @@ export default function SeoHead() {
           }
         : {
             "@context": "https://schema.org",
-            "@type": route?.schemaType || "WebPage",
-            name: title,
-            description,
-            url: canonicalHref,
-            isPartOf: { "@type": "WebSite", name: seo.siteName, url: `${SEO_ORIGIN}/` },
-            inLanguage: locale,
+            "@graph": [
+              {
+                "@type": route?.schemaType || "WebPage",
+                "@id": `${canonicalHref}#webpage`,
+                name: title,
+                description,
+                url: canonicalHref,
+                inLanguage: locale,
+                isPartOf: { "@id": `${SEO_ORIGIN}/#website` },
+                publisher: { "@id": `${SEO_ORIGIN}/#organization` },
+              },
+              orgNode,
+              siteNode,
+            ],
           };
 
     upsert('script[type="application/ld+json"][data-seo="managed"]', () => {

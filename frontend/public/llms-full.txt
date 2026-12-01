@@ -1,0 +1,51 @@
+# Roots Tunisia — full page index
+
+> Search Tunisian family trees, Carthage, Kairouan and civil-register lineages, and preserve heritage with Roots Tunisia.
+
+Languages: fr, en, ar, es, it, mt (default: fr). Localized URLs use a /<lang> prefix, e.g. https://rootstunisia.com/en/periods.
+Country: Tunisia (TN).
+Official profiles: https://www.facebook.com/rootstunisie/, https://www.instagram.com/rootstunisia/
+
+## Pages
+- [Roots Tunisia | Tunisian Genealogy & Family Trees](https://rootstunisia.com/): Search Tunisian family trees, Carthage, Kairouan and civil-register lineages, and preserve heritage with Roots Tunisia.
+  Roots Tunisia | Généalogie et arbres familiaux de Tunisie — Explorez les lignées tunisiennes, de Carthage à Kairouan, et préservez votre patrimoine sur Roots Tunisia.
+- [Tunisian family trees | Roots Tunisia](https://rootstunisia.com/gallery/trees): Explore published Tunisian GEDCOM trees and lineage maps from Tunisia.
+  Arbres familiaux tunisiens | Roots Tunisia — Explorez les arbres GEDCOM tunisiens publiés de Carthage à Kairouan.
+- [Tunisian photo archives | Roots Tunisia](https://rootstunisia.com/gallery/images): Period photographs of Tunisian families, villages, and ceremonial life.
+  Archives photographiques tunisiennes | Roots Tunisia — Photographies d’époque des familles et villages tunisiens.
+- [Oral histories of Tunisia | Roots Tunisia](https://rootstunisia.com/gallery/audios): Listen to Tunisian oral histories, family testimonies, and recorded nasab.
+  Histoires orales de Tunisie | Roots Tunisia — Écoutez témoignages familiaux et nasab enregistrés de Tunisie.
+- [Tunisian documents | Roots Tunisia](https://rootstunisia.com/gallery/documents): Deeds, identity papers, waqf extracts, and family registers from Tunisia.
+  Documents tunisiens | Roots Tunisia — Actes, papiers d’identité, extraits de waqf et registres familiaux de Tunisie.
+- [Tunisian library & manuscripts | Roots Tunisia](https://rootstunisia.com/gallery/books): Books and manuscripts supporting Tunisian genealogical research.
+  Bibliothèque et manuscrits tunisiens | Roots Tunisia — Livres et manuscrits pour la recherche généalogique tunisienne.
+- [Community articles | Roots Tunisia](https://rootstunisia.com/gallery/articles): Research notes and community writing on Tunisian families and places.
+  Articles communautaires | Roots Tunisia — Notes de recherche et écrits communautaires sur les familles tunisiennes.
+- [Genealogy gallery | Roots Tunisia](https://rootstunisia.com/genealogy-gallery): Featured Tunisian lineage presentations and tree highlights.
+  Galerie généalogique | Roots Tunisia — Présentations de lignées tunisiennes mises en avant.
+- [Library | Roots Tunisia](https://rootstunisia.com/library): Manuscripts and printed sources for Tunisian family history.
+  Bibliothèque | Roots Tunisia — Manuscrits et sources imprimées pour l’histoire des familles tunisiennes.
+- [Audio library | Roots Tunisia](https://rootstunisia.com/audio): Recorded interviews and oral genealogy from Tunisia.
+  Bibliothèque audio | Roots Tunisia — Entretiens enregistrés et généalogie orale de Tunisie.
+- [Articles | Roots Tunisia](https://rootstunisia.com/articles): Read and share research on Tunisian genealogy and local history.
+  Articles | Roots Tunisia — Lisez et partagez des recherches sur la généalogie tunisienne.
+- [Historical periods of Tunisia | Roots Tunisia](https://rootstunisia.com/periods): Trace families through Punic, Roman, Aghlabid, Hafsid, Ottoman, Husainid, Protectorate, and modern Tunisia.
+  Périodes historiques de Tunisie | Roots Tunisia — Suivez les familles à travers la Tunisie punique, romaine, aghlabide, hafside, ottomane, husseinite, du Protectorat et moderne.
+- [Interactive map of Tunisia | 24 governorates — Roots Tunisia](https://rootstunisia.com/interactive-map): Explore Tunisia’s 24 governorates, tribal territories, and historical eras on an archival interactive map.
+  Carte interactive de Tunisie | 24 gouvernorats — Roots Tunisia — Explorez les 24 gouvernorats, territoires tribaux et époques historiques de Tunisie sur une carte archivistique.
+- [Genealogy & paleography services | Roots Tunisia](https://rootstunisia.com/services): Commission on-site research at the Archives Nationales de Tunisie, certified transcriptions, and filiation dossiers.
+  Prestations généalogiques & paléographiques | Roots Tunisia — Mandatez des recherches in situ aux Archives Nationales de Tunisie, des transcriptions certifiées et des dossiers de filiation.
+- [Research Tunisian records | Roots Tunisia](https://rootstunisia.com/research): Search books, trees, and people across the Roots Tunisia archive.
+  Rechercher des archives tunisiennes | Roots Tunisia — Cherchez livres, arbres et personnes dans les archives Roots Tunisia.
+- [Sources and archives | Roots Tunisia](https://rootstunisia.com/sources-and-periods): Civil status, church registers, waqf, and national archival series for Tunisia.
+  Sources et archives | Roots Tunisia — État civil, registres ecclésiastiques, waqf et séries d’archives nationales de Tunisie.
+- [Subscriptions | Roots Tunisia](https://rootstunisia.com/subscriptions): Choose a Roots Tunisia plan for trees, downloads, and research tools.
+  Abonnements | Roots Tunisia — Choisissez une formule Roots Tunisia pour arbres, téléchargements et outils.
+- [Help Center | Roots Tunisia](https://rootstunisia.com/helpcenter): Guides for building trees, uploading GEDCOM, and using Roots Tunisia.
+  Centre d’aide | Roots Tunisia — Guides pour construire des arbres, importer du GEDCOM et utiliser Roots Tunisia.
+- [Terms of service | Roots Tunisia](https://rootstunisia.com/terms): Terms governing use of the Roots Tunisia genealogy platform.
+  Conditions d’utilisation | Roots Tunisia — Conditions régissant l’usage de la plateforme Roots Tunisia.
+- [Privacy policy | Roots Tunisia](https://rootstunisia.com/privacy): How Roots Tunisia collects, stores, and protects genealogical data.
+  Politique de confidentialité | Roots Tunisia — Comment Roots Tunisia collecte, stocke et protège les données généalogiques.
+- [Cookie policy | Roots Tunisia](https://rootstunisia.com/cookies): Cookie use on rootstunisia.com for session, language, and analytics.
+  Politique des cookies | Roots Tunisia — Utilisation des cookies sur rootstunisia.com pour session, langue et mesure.

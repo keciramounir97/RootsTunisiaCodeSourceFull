@@ -10,7 +10,7 @@
 </IfModule>
 
 <IfModule mod_headers.c>
-  <FilesMatch "^(index\.html|index\.php|boot\.php|build-id\.json)$">
+  <FilesMatch "^(index\.html|spa-fallback\.html|index\.php|boot\.php|build-id\.json)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate, max-age=0"
     Header set Pragma "no-cache"
     Header set Expires "0"
@@ -45,6 +45,8 @@
 
 RewriteEngine On
 RewriteBase /
+# Serve /about from /about/index.html without a 301 to /about/ (canonical URLs have no trailing slash)
+DirectorySlash Off
 
 RewriteCond %{HTTPS} off
 RewriteCond %{HTTP:X-Forwarded-Proto} !https
@@ -53,10 +55,18 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 RewriteCond %{REQUEST_URI} ^/api/ [NC]
 RewriteRule ^ - [L]
 
-RewriteRule ^index\.html$ - [L]
+RewriteRule ^$ index.html [L]
+RewriteRule ^(index|spa-fallback)\.html$ - [L]
 
-RewriteCond %{REQUEST_FILENAME} -f [OR]
-RewriteCond %{REQUEST_FILENAME} -d
+# Real files (assets, sitemap.xml, robots.txt, llms.txt...)
+RewriteCond %{REQUEST_FILENAME} -f
 RewriteRule ^ - [L]
 
-RewriteRule . /index.html [L]
+# Prerendered SEO/GEO pages generated at build time (scripts/seo/generate-seo.mjs)
+RewriteCond %{REQUEST_FILENAME}/index.html -f
+RewriteRule ^(.+?)/?$ $1/index.html [L]
+
+# Everything else: client-side SPA routes
+RewriteCond %{DOCUMENT_ROOT}/spa-fallback.html -f
+RewriteRule ^ spa-fallback.html [L]
+RewriteRule ^ index.html [L]

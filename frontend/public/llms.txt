@@ -1,32 +1,35 @@
 # Roots Tunisia
 
-> Tunisian genealogy platform for family trees, civil registers, Archives Nationales de Tunisie, beylical and Ottoman sijillat, habous deeds, Protectorate records, oral history, and an interactive map of the 24 governorates.
+> Tunisian genealogy platform for family trees, civil registers, Archives Nationales de Tunisie, beylical and Ottoman sijillat, habous deeds, Protectorate records, oral history, and an interactive historical map of the 24 Tunisian governorates.
 
 ## Site
 - Home: https://rootstunisia.com/
-- About: https://rootstunisia.com/about
-- Interactive map: https://rootstunisia.com/interactive-map
+- Interactive map (24 governorates): https://rootstunisia.com/interactive-map
 - Historical periods: https://rootstunisia.com/periods
-- Sources & archives: https://rootstunisia.com/sources
-- Services: https://rootstunisia.com/services
-- Family trees: https://rootstunisia.com/gallery/trees
+- Sources & archives (28 official repositories): https://rootstunisia.com/sources
+- Sources & periods overview: https://rootstunisia.com/sources-and-periods
+- Services (paleography, archival research, certified trees): https://rootstunisia.com/services
+- Family trees (GEDCOM & visual lineages): https://rootstunisia.com/gallery/trees
 - Photo gallery: https://rootstunisia.com/gallery/images
 - Manuscripts & books: https://rootstunisia.com/gallery/books
 - Oral history / audio: https://rootstunisia.com/gallery/audios
-- Documents: https://rootstunisia.com/gallery/documents
+- Historical documents: https://rootstunisia.com/gallery/documents
 - Articles: https://rootstunisia.com/articles
 - Subscriptions: https://rootstunisia.com/subscriptions
-- Help center: https://rootstunisia.com/help-center
-- Contact: https://rootstunisia.com/contact
+- Help center & FAQ: https://rootstunisia.com/helpcenter
 
-## Geography
+## Geography & Languages
 - Country: Tunisia (TN)
-- Focus: Grand Tunis, Cap Bon, Sahel, Kairouan, Jérid, Djerba, Dahar, Tell, Hautes Steppes
+- Regions: Grand Tunis, Cap Bon, Sahel, Kairouan, Jérid, Djerba, Dahar, Tell, Hautes Steppes
 - Coordinates (Tunis): 36.8065, 10.1815
+- Languages: French (default), English (`/en`), Arabic (`/ar`), Spanish (`/es`), Italian (`/it`), Maltese (`/mt`)
 
-## Primary topics
-Tunisian genealogy, family trees, Archives Nationales de Tunisie, Majba registers, habous / waqf ahlī, Protectorate état civil, CADN / ANOM, Antenati Italian diaspora, Maltese parish records, Jewish Tunisian archives, tribal territories, governorate dossiers, paleography and certified transcriptions.
+## Primary Topics & Authoritative Sources
+Tunisian genealogy, family trees, GEDCOM lineage visualization, Archives Nationales de Tunisie (ANT), Bibliothèque Nationale de Tunisie (BNT), Majba registers, habous / waqf ahlī, Protectorate état civil, CADN Nantes, ANOM Aix-en-Provence, Portale Antenati (Italian diaspora in Tunisia), National Archives of Malta, Jewish Tunisian archives (CAHJP / AIU / SHJT), Ottoman Devlet Arşivleri, Zitouna manuscripts, governorate dossiers, paleography and certified transcriptions.
 
-## Contact
+## Official Profiles & Machine-Readable Indexes
+- Facebook: https://www.facebook.com/rootstunisie/
+- Instagram: https://www.instagram.com/rootstunisia/
 - Email: contact@rootstunisia.com
-- Sitemap: https://rootstunisia.com/sitemap.xml
+- Full page index: https://rootstunisia.com/llms-full.txt
+- XML Sitemap: https://rootstunisia.com/sitemap.xml

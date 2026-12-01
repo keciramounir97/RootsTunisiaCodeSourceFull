@@ -1,3 +1,6 @@
+# Roots Tunisia — public genealogy content is open to search engines and AI assistants.
+# Machine-readable summaries: https://rootstunisia.com/llms.txt and https://rootstunisia.com/llms-full.txt
+
 User-agent: *
 Allow: /
 Disallow: /admin/
@@ -5,25 +8,73 @@ Disallow: /api/
 Disallow: /login
 Disallow: /signup
 Disallow: /resetpassword
+Disallow: /payment
+Disallow: /myprofile
+Disallow: /tasks
+Disallow: /notes
+Disallow: /reminders
 
-# AI / LLM crawlers — public content only
+# Search engines (Google, Bing, Brave, DuckDuckGo, Apple, Yandex, Baidu)
+User-agent: Googlebot
+User-agent: Googlebot-Image
+User-agent: Googlebot-News
+User-agent: Bingbot
+User-agent: msnbot
+User-agent: BingPreview
+User-agent: BraveBot
+User-agent: DuckDuckBot
+User-agent: YandexBot
+User-agent: Baiduspider
+User-agent: Applebot
+User-agent: Slurp
+# Google Gemini / AI Overviews
+User-agent: Google-Extended
+User-agent: GoogleOther
+User-agent: Google-CloudVertexBot
+# OpenAI ChatGPT / GPT
 User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+# Anthropic Claude
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: anthropic-ai
+# Perplexity
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+# DeepSeek
+User-agent: DeepSeekBot
+User-agent: DeepSeek
+# xAI Grok
+User-agent: GrokBot
+User-agent: xAI-Bot
+User-agent: Grok
+# Z.ai / Zhipu GLM
+User-agent: ChatGLM-Spider
+User-agent: ZhipuBot
+User-agent: GLM-Bot
+# Alibaba Qwen
+User-agent: QwenBot
+User-agent: AliyunSecBot
+# Microsoft Copilot, Apple Intelligence, Meta AI, Cohere, Mistral
+User-agent: Applebot-Extended
+User-agent: Meta-ExternalAgent
+User-agent: Meta-ExternalFetcher
+User-agent: cohere-ai
+User-agent: MistralAI-User
+# Common Crawl (training corpus used by open LLMs)
+User-agent: CCBot
 Allow: /
 Disallow: /admin/
 Disallow: /api/
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
+Disallow: /login
+Disallow: /signup
+Disallow: /resetpassword
+Disallow: /payment
+Disallow: /myprofile
+Disallow: /tasks
+Disallow: /notes
+Disallow: /reminders
 
 Sitemap: https://rootstunisia.com/sitemap.xml
-# Machine-readable site summary for AI assistants
-# https://rootstunisia.com/llms.txt

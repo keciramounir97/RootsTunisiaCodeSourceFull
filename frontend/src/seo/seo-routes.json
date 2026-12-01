@@ -16,8 +16,16 @@
   "ogImage": "/assets/01_Carthage_Ancient_Ruins_Landscape.jpg",
   "organization": {
     "email": "contact@rootstunisia.com",
-    "logo": "/logo-512.png",
-    "sameAs": []
+    "logo": "/logo.svg",
+    "sameAs": [
+      "https://www.facebook.com/rootstunisie/",
+      "https://www.instagram.com/rootstunisia/"
+    ],
+    "alternateName": [
+      "RootsTunisia",
+      "Roots Tunisie",
+      "جذور تونس"
+    ]
   },
   "geo": {
     "region": "TN",
@@ -468,7 +476,7 @@
       }
     },
     {
-      "path": "/help-center",
+      "path": "/helpcenter",
       "priority": 0.6,
       "changefreq": "monthly",
       "schemaType": "WebPage",
@@ -583,7 +591,11 @@
     "/archives": "/sources-and-periods",
     "/sources-periods": "/sources-and-periods",
     "/access-reliability": "/sources-and-periods",
-    "/sourcesandarchives": "/sources-and-periods"
+    "/sourcesandarchives": "/sources-and-periods",
+    "/about": "/helpcenter",
+    "/help-center": "/helpcenter",
+    "/contact": "/helpcenter",
+    "/gallery": "/gallery/trees"
   },
   "noindex": [
     "/login",
