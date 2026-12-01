@@ -708,10 +708,13 @@ export default function Home() {
     return [...base, ...base];
   }, [trees]);
 
+  const [brokenGalleryIds, setBrokenGalleryIds] = useState<Set<string>>(() => new Set());
+
   const duplicatedGalleryImages = useMemo(() => {
-    const base = galleryImages.length > 0 ? galleryImages : fallbackCuratedImages;
+    const valid = galleryImages.filter((item) => !brokenGalleryIds.has(String(item.id)));
+    const base = valid.length > 0 ? valid : fallbackCuratedImages;
     return [...base, ...base];
-  }, [galleryImages]);
+  }, [galleryImages, brokenGalleryIds]);
 
   const duplicatedArticles = useMemo(() => {
     const base = articles.length > 0 ? articles : REAL_AUTHENTIC_ARTICLES;
@@ -1207,7 +1210,13 @@ export default function Home() {
                           alt={img.title}
                           loading="lazy"
                           item={img}
-                          fallbackSrc={medina}
+                          onExhausted={() =>
+                            setBrokenGalleryIds((prev) => {
+                              const next = new Set(prev);
+                              next.add(String(img.id));
+                              return next;
+                            })
+                          }
                           className="h-full w-full object-cover transition-transform duration-500 group-hover/card:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity flex items-end p-3">

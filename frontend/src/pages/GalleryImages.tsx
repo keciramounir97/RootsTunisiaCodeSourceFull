@@ -252,8 +252,11 @@ export default function GalleryImages() {
     { key: "Ancient Heritage", labelKey: "img_cat_ancient" },
   ];
 
+  const [brokenImageIds, setBrokenImageIds] = useState<Set<string>>(() => new Set());
+
   const filteredImages = useMemo(() => {
     return images.filter((item) => {
+      if (brokenImageIds.has(String(item.id))) return false;
       const matchQuery =
         !query ||
         item.title.toLowerCase().includes(query.toLowerCase()) ||
@@ -262,7 +265,7 @@ export default function GalleryImages() {
       const matchCat = categoryFilter === "All" || item.category === categoryFilter;
       return matchQuery && matchCat;
     });
-  }, [images, query, categoryFilter]);
+  }, [images, query, categoryFilter, brokenImageIds]);
 
   const toggleLike = async (id: number | string) => {
     if (!user) {
@@ -380,7 +383,13 @@ export default function GalleryImages() {
                       alt={img.title}
                       loading="lazy"
                       item={img}
-                      fallbackSrc={medina}
+                      onExhausted={() =>
+                        setBrokenImageIds((prev) => {
+                          const next = new Set(prev);
+                          next.add(String(img.id));
+                          return next;
+                        })
+                      }
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
