@@ -11,6 +11,28 @@ export interface TreeMetrics {
   sourcesCount: number;
 }
 
+const resolvedMetricsByTreeId = new Map<string, { individuals: number; generations: number }>();
+
+/** Store exact metrics resolved from a loaded GEDCOM/people graph so cards & modals always agree. */
+export function setResolvedTreeMetrics(
+  treeId: string | number | undefined | null,
+  metrics: { individuals: number; generations: number },
+): void {
+  if (treeId == null || treeId === "") return;
+  if (!Number.isFinite(metrics.individuals) || !Number.isFinite(metrics.generations)) return;
+  resolvedMetricsByTreeId.set(String(treeId), {
+    individuals: Math.max(0, Math.round(metrics.individuals)),
+    generations: Math.max(0, Math.round(metrics.generations)),
+  });
+}
+
+export function getResolvedTreeMetrics(
+  treeId: string | number | undefined | null,
+): { individuals: number; generations: number } | null {
+  if (treeId == null || treeId === "") return null;
+  return resolvedMetricsByTreeId.get(String(treeId)) || null;
+}
+
 /** True when people rows carry parent/child edges we can walk for depth. */
 export function peopleHaveRelationships(people: any[]): boolean {
   if (!Array.isArray(people) || people.length === 0) return false;
@@ -284,11 +306,24 @@ export function getTreeMetrics(tree: any): TreeMetrics {
     return { individuals: 0, generations: 0, couplesCount: 0, sourcesCount: 0 };
   }
 
+  const people = Array.isArray(tree.people) ? tree.people : [];
+  const hasGraph = peopleHaveRelationships(people);
+  const couplesCount = hasGraph ? countCouples(people) : Number(tree.couples_count ?? tree.couplesCount) || 0;
+  const sourcesCount = countDeclaredSources(tree, people);
+
+  const cachedExact = getResolvedTreeMetrics(tree.id);
+  if (cachedExact) {
+    return {
+      individuals: cachedExact.individuals,
+      generations: cachedExact.generations,
+      couplesCount,
+      sourcesCount,
+    };
+  }
+
   let individuals = 0;
   let generations = 0;
-  const people = Array.isArray(tree.people) ? tree.people : [];
   const declaredCount = countDeclaredIndividuals(tree);
-  const hasGraph = peopleHaveRelationships(people);
 
   // 1. Prefer a real relationship graph when available
   if (hasGraph) {
@@ -333,9 +368,6 @@ export function getTreeMetrics(tree: any): TreeMetrics {
   if (individuals === 0 && declaredCount > 0) {
     individuals = declaredCount;
   }
-
-  const couplesCount = hasGraph ? countCouples(people) : Number(tree.couples_count ?? tree.couplesCount) || 0;
-  const sourcesCount = countDeclaredSources(tree, people);
 
   return { individuals, generations, couplesCount, sourcesCount };
 }

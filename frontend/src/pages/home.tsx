@@ -388,7 +388,7 @@ export default function Home() {
       try {
         const { data } = await api.get("/banner-slides");
         const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-        const blocked = /soukboudouaou|souk[\s_-]?boudouaou/i;
+        const blocked = /soukboudouaou|souk[\s_-]?boudouaou|unnamed\.jpg/i;
         const filtered = list.filter((row: any) => {
           const hay = [
             row.title,

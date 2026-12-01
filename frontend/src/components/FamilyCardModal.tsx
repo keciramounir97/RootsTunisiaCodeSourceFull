@@ -34,7 +34,7 @@ import TreesBuilder, {
   isInternalBackendUrl,
   handleSafeDownloadOrOpen,
 } from "../admin/components/TreesBuilder";
-import { getTreeMetrics, computeRealGenerations } from "../utils/treeMetrics";
+import { getTreeMetrics, computeRealGenerations, setResolvedTreeMetrics } from "../utils/treeMetrics";
 
 interface FamilyCardModalProps {
   tree?: any;
@@ -515,9 +515,14 @@ export default function FamilyCardModal({ tree, individual, onClose }: FamilyCar
           couplePairs.add([String(p.father), String(p.mother)].sort().join("::"));
         }
       });
+      const individuals = displayPeople.length;
+      const generationsCount = individuals > 0 ? computeRealGenerations(displayPeople) : 0;
+      if (tree?.id && individuals > 0) {
+        setResolvedTreeMetrics(tree.id, { individuals, generations: generationsCount });
+      }
       return {
-        individuals: displayPeople.length,
-        generations: displayPeople.length > 0 ? computeRealGenerations(displayPeople) : 0,
+        individuals,
+        generations: generationsCount,
         couplesCount: couplePairs.size,
         sourcesCount: allMemberSources.length,
       };

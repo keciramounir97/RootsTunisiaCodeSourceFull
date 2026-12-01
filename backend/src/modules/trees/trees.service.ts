@@ -5,6 +5,7 @@ import { ActivityService } from '../activity/activity.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { resolveStoredFilePath, safeUnlink, safeMoveFile, PRIVATE_TREE_UPLOADS_DIR, TREE_UPLOADS_DIR } from '../../common/utils/file.utils';
 import { detectGedcomXFormat, parseGedcomXFromJson, parseGedcomXFromXml } from '../../common/utils/gedcomx.util';
+import { computeExactTreeMetricsFromContent, ExactTreeMetrics } from './tree-metrics.util';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -142,7 +143,72 @@ export class TreesService implements OnModuleInit {
 
     private treeCache = new Map<string, { data: any; expiry: number }>();
     private gedcomCache = new Map<number, { text: string; expiry: number }>();
+    private metricsCache = new Map<string, ExactTreeMetrics>();
     private idempotencyCache = new Map<string, { promise?: Promise<any>; response?: any; expiry: number }>();
+
+    private async enrichRowsWithExactMetrics<T extends Record<string, any>>(rows: T[]): Promise<T[]> {
+        if (!Array.isArray(rows) || rows.length === 0) return rows;
+        const missingIds: number[] = [];
+        for (const r of rows) {
+            if (!r || !r.id) continue;
+            const cacheKey = `${r.id}:${r.updated_at || ''}`;
+            if (!this.metricsCache.has(cacheKey)) {
+                missingIds.push(Number(r.id));
+            }
+        }
+
+        const gedcomById = new Map<number, string>();
+        if (missingIds.length > 0) {
+            try {
+                const hasCol = await this.knex.schema.hasColumn('family_trees', 'gedcom_text');
+                if (hasCol) {
+                    const textRows = await this.knex('family_trees')
+                        .select('id', 'gedcom_text')
+                        .whereIn('id', missingIds);
+                    for (const tr of textRows || []) {
+                        if (tr?.gedcom_text && String(tr.gedcom_text).trim()) {
+                            gedcomById.set(Number(tr.id), String(tr.gedcom_text));
+                        }
+                    }
+                }
+            } catch {
+                // Ignore if column unavailable
+            }
+        }
+
+        return rows.map((raw) => {
+            const row: any = this.stripGedcomText(raw);
+            if (!row || !row.id) return row;
+            const cacheKey = `${row.id}:${row.updated_at || ''}`;
+            let metrics = this.metricsCache.get(cacheKey);
+            if (!metrics) {
+                let content = gedcomById.get(Number(row.id)) || '';
+                if (!content && row.gedcom_path) {
+                    try {
+                        const resolved = resolveStoredFilePath(row.gedcom_path);
+                        if (resolved && fs.existsSync(resolved)) {
+                            content = fs.readFileSync(resolved, 'utf8');
+                        }
+                    } catch {
+                        // Ignore disk read failure
+                    }
+                }
+                const computed = content
+                    ? computeExactTreeMetricsFromContent(content, row.gedcom_path || 'tree.ged')
+                    : null;
+                if (computed) {
+                    metrics = computed;
+                    this.metricsCache.set(cacheKey, metrics);
+                }
+            }
+            if (metrics) {
+                row.generations = metrics.generations;
+                row.people_count = metrics.individuals;
+                row.individuals_count = metrics.individuals;
+            }
+            return row;
+        });
+    }
 
     private purgeIdempotencyCache() {
         const now = Date.now();
@@ -166,6 +232,7 @@ export class TreesService implements OnModuleInit {
     public clearCache() {
         this.treeCache.clear();
         this.gedcomCache.clear();
+        this.metricsCache.clear();
         this.idempotencyCache.clear();
     }
 
@@ -195,7 +262,7 @@ export class TreesService implements OnModuleInit {
             .orderBy('created_at', 'desc')
             .withGraphFetched('owner')
             .modifyGraph('owner', (builder: any) => builder.select('id', 'full_name'));
-        const result = rows.map((r: any) => this.stripGedcomText(r));
+        const result = await this.enrichRowsWithExactMetrics(rows as any[]);
         this.setCached(cacheKey, result, 60000); // 60s in-memory cache
         return result;
     }
@@ -213,7 +280,7 @@ export class TreesService implements OnModuleInit {
             .modifyGraph('owner', (builder: any) => builder.select('id', 'full_name'));
 
         if (!tree) throw new NotFoundException('Tree not found');
-        const result = this.stripGedcomText(tree);
+        const [result] = await this.enrichRowsWithExactMetrics([tree as any]);
         this.setCached(cacheKey, result, 60000);
         return result;
     }
@@ -243,7 +310,7 @@ export class TreesService implements OnModuleInit {
             .orderBy('created_at', 'desc')
             .withGraphFetched('owner')
             .modifyGraph('owner', (builder: any) => builder.select('id', 'full_name', 'email'));
-        const result = rows.map((r: any) => this.stripGedcomText(r));
+        const result = await this.enrichRowsWithExactMetrics(rows as any[]);
         this.setCached(cacheKey, result, 20000);
         return result;
     }
@@ -272,7 +339,7 @@ export class TreesService implements OnModuleInit {
             .orderBy('created_at', 'desc')
             .withGraphFetched('owner')
             .modifyGraph('owner', (builder: any) => builder.select('id', 'full_name', 'email'));
-        const result = rows.map((r: any) => this.stripGedcomText(r));
+        const result = await this.enrichRowsWithExactMetrics(rows as any[]);
         this.setCached(cacheKey, result, 20000);
         return result;
     }
@@ -283,7 +350,8 @@ export class TreesService implements OnModuleInit {
             .select(this.backupFlagSelect())
             .withGraphFetched('owner');
         if (!tree) throw new NotFoundException('Tree not found');
-        return this.stripGedcomText(tree);
+        const [result] = await this.enrichRowsWithExactMetrics([tree as any]);
+        return result;
     }
 
     async getGedcomContentDirect(id: number): Promise<string | null> {

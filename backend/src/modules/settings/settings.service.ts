@@ -194,7 +194,7 @@ export class SettingsService implements OnModuleInit {
       query = query.andWhere({ is_active: true });
     }
     const rows = await query;
-    const blocked = /soukboudouaou|souk[\s_-]?boudouaou/i;
+    const blocked = /soukboudouaou|souk[\s_-]?boudouaou|unnamed\.jpg/i;
     return (rows || [])
       .map((row: any) => this.formatBannerSlide(row))
       .filter((slide: any) => {
