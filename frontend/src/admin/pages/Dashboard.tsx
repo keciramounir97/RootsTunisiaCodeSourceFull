@@ -107,7 +107,7 @@ export default function Dashboard() {
         const payload = res.data?.data || res.data || {};
         setSocialPages({
           facebook: payload.facebook?.pageUrl || "https://www.facebook.com/rootstunisie/",
-          instagram: payload.instagram?.pageUrl || "",
+          instagram: payload.instagram?.pageUrl || "https://www.instagram.com/rootstunisia/",
         });
       })
       .catch(() => {});

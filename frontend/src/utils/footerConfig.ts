@@ -159,7 +159,7 @@ export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
   socialLinks: [
     { id: "wa", icon: "whatsapp", url: "", enabled: false },
     { id: "fb", icon: "facebook", url: "https://www.facebook.com/rootstunisie/", enabled: true },
-    { id: "ig", icon: "instagram", url: "", enabled: false },
+    { id: "ig", icon: "instagram", url: "https://www.instagram.com/rootstunisia/", enabled: true },
     { id: "yt", icon: "youtube", url: "", enabled: false },
   ],
   location: "",

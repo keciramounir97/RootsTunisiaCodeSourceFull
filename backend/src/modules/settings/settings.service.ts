@@ -275,10 +275,17 @@ export class SettingsService implements OnModuleInit {
         updatedAt: facebook.updatedAt || null,
       },
       instagram: {
-        username: instagram.username || "",
-        password: this.decryptSecret(instagram.passwordEnc || instagram.password || ""),
-        pageUrl: this.normalizePageUrl(instagram.pageUrl || instagram.url || ""),
-        notes: instagram.notes || "",
+        username: instagram.username || "social@rootstunisia.com",
+        password:
+          this.decryptSecret(instagram.passwordEnc || instagram.password || "") ||
+          process.env.IG_ADMIN_DEFAULT_PASSWORD ||
+          "AdminRootsTunis2025$",
+        pageUrl: this.normalizePageUrl(
+          instagram.pageUrl || instagram.url || "https://www.instagram.com/rootstunisia/",
+        ),
+        notes:
+          instagram.notes ||
+          "Compte administrateur officiel Instagram de Roots Tunisia (https://www.instagram.com/rootstunisia/).",
         updatedAt: instagram.updatedAt || null,
       },
     };

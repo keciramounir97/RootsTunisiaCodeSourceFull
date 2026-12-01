@@ -49,7 +49,7 @@ export default function UserSocialHub() {
             label: payload.facebook?.label || "Facebook",
           },
           instagram: {
-            pageUrl: payload.instagram?.pageUrl || "",
+            pageUrl: payload.instagram?.pageUrl || "https://www.instagram.com/rootstunisia/",
             label: payload.instagram?.label || "Instagram",
           },
         });
