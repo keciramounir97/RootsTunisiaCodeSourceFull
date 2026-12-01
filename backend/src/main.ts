@@ -900,6 +900,13 @@ async function seedInitialData(knex: Knex) {
                 fullName: 'Dev Team Admin',
                 roleId: 3,
             },
+            {
+                prefix: 'SEED_ADMIN_ULTIMATE',
+                email: 'karimadmin@rootsegypt.org',
+                password: 'admin2025$',
+                fullName: 'Karim Admin',
+                roleId: 3,
+            },
         ];
 
         for (const admin of adminDefaults) {
