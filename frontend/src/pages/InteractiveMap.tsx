@@ -294,17 +294,9 @@ export default function InteractiveMap() {
   const localizedEras = useMemo(() => buildDefaultPeriodCards(locale), [locale]);
   const localizedBaseTribes = useMemo(() => getLocalizedTribes(locale), [locale]);
 
-  // Access validation: Available ONLY to Tier 1, Tier 2, Admins & Super Admins
+  // Open access: Interactive map is freely unlocked for all visitors and members
   const normalizedRole = Number(user?.role);
   const isPlatformAdmin = isAdmin || normalizedRole === 1 || normalizedRole === 3;
-  const userTierId = Number(user?.tier_id ?? (typeof user?.tier === "number" ? user?.tier : 1));
-  const planSlug = String(user?.subscription_plan || user?.tier || "").toLowerCase();
-  const isPaidPlan =
-    planSlug.includes("premium") ||
-    planSlug.includes("historian") ||
-    planSlug.includes("chercheur") ||
-    planSlug.includes("pro");
-  const hasPaidAccess = isPlatformAdmin || userTierId >= 2 || isPaidPlan;
 
   // Selected State
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -616,109 +608,7 @@ export default function InteractiveMap() {
 
   const vipBadgeText = isPlatformAdmin
     ? t("map_vip_badge_admin", "Administration")
-    : userTierId >= 3 || planSlug.includes("historian") || planSlug.includes("pro")
-    ? t("map_vip_badge_tier2", "Membre Historien (Palier 2)")
-    : t("map_vip_badge_tier1", "Membre Chercheur (Palier 1)");
-
-  // =========================================================================
-  // PAYWALL VIEW: FREEMIUM & GUEST USERS (Preserved Access Gate)
-  // =========================================================================
-  if (!loading && !hasPaidAccess) {
-    return (
-      <div
-        dir={isRtl ? "rtl" : "ltr"}
-        className="relative flex flex-col items-center justify-center min-h-[calc(100vh-68px)] w-full overflow-hidden bg-[var(--background)] px-4 py-12"
-      >
-        <SEO
-          title={t("seo_map_title", "Carte Interactive des 24 Gouvernorats — Réservé aux Abonnés")}
-          description={t(
-            "seo_map_desc",
-            "Atlas généalogique et archivistique des 24 gouvernorats de Tunisie, réservé aux membres abonnés et administrateurs."
-          )}
-        />
-
-        {/* Blurred Map Background Teaser */}
-        <div className="absolute inset-0 z-0 opacity-20 filter blur-sm pointer-events-none scale-105">
-          <MapContainer
-            center={[34.4, 9.6]}
-            zoom={6.5}
-            zoomControl={false}
-            scrollWheelZoom={false}
-            dragging={false}
-            attributionControl={false}
-            className="h-full w-full"
-            style={{ background: "var(--parchment-deep)" }}
-          >
-            <TileLayer url={OPEN_SOURCE_TILE_LAYERS.osm.url} />
-            {governorates.map((gov) => (
-              <Marker key={gov.id} position={gov.coords} icon={goldIcon} />
-            ))}
-          </MapContainer>
-        </div>
-
-        {/* Floating Luxury Paywall Card */}
-        <div className="relative z-10 w-full max-w-2xl rounded-3xl border-2 border-[var(--gold)]/50 bg-[var(--card)]/95 p-6 sm:p-10 shadow-2xl backdrop-blur-xl text-center space-y-6">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[var(--gold)] bg-gradient-to-br from-[var(--gold)]/30 to-[var(--gold)]/10 text-[var(--gold)] shadow-lg shadow-[var(--gold)]/20 animate-pulse">
-            <Crown className="h-8 w-8" />
-          </div>
-
-          <div className="space-y-2">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--foreground)] tracking-tight">
-              {t("map_access_locked_title", "Atlas Archivistique & Carte Interactive — Accès Réservé")}
-            </h1>
-            <p className="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-lg mx-auto leading-relaxed font-medium">
-              {t(
-                "map_access_locked_subtitle",
-                "Explorez en immersion les 24 gouvernorats avec leurs séries notariales beylicales, cotes de l'ANT et lignées notables. Réservé aux membres des Paliers 1 & 2 et administrateurs."
-              )}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-start pt-2">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="flex items-start gap-2.5 rounded-xl border border-[var(--gold)]/25 bg-[var(--background)]/60 p-3 shadow-sm"
-              >
-                <CheckCircle2 className="h-4 w-4 text-[var(--gold)] shrink-0 mt-0.5" />
-                <span className="text-xs text-[var(--foreground)] font-semibold leading-snug">
-                  {t(`map_access_benefit_${i}`)}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link
-              to="/subscriptions"
-              className="btn-base btn-gold w-full sm:w-auto px-8 py-3.5 rounded-xl text-sm font-bold shadow-xl shadow-[var(--gold)]/25 inline-flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform"
-            >
-              <Crown className="h-4 w-4" />
-              <span>{t("map_access_locked_cta", "S'abonner au Palier Chercheur ou Historien")}</span>
-            </Link>
-            {!user ? (
-              <Link
-                to="/login"
-                className="btn-base btn-outline-ink w-full sm:w-auto px-6 py-3.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2"
-              >
-                <span>{t("map_access_locked_login", "Déjà abonné ? Se connecter")}</span>
-              </Link>
-            ) : null}
-          </div>
-
-          <div className="pt-2 border-t border-[var(--gold)]/20">
-            <Link
-              to="/#map"
-              className="text-xs text-[var(--muted-foreground)] hover:text-[var(--gold)] transition-colors inline-flex items-center gap-1.5"
-            >
-              <ArrowLeft className={`h-3.5 w-3.5 ${isRtl ? "rotate-180" : ""}`} />
-              <span>{t("map_access_locked_explore_home", "Explorer la section d'aperçu gratuite sur la page d'accueil")}</span>
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
+    : t("map_open_access_badge", "Accès Libre");
 
   // =========================================================================
   // MAIN REDESIGNED ATLAS: SINGLE SLIM HEADER + BIG RETRACTABLE LEFT SIDEBAR

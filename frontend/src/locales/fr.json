@@ -11310,5 +11310,6 @@
   "legacy.map_sources_open_link": "Ouvrir dans un nouvel onglet",
   "map_cote_reference_only": "Référence d'archives",
   "map_gov_archives_readonly": "Fonds documentaires de {gov} — consultation informative",
-  "map_footer_archives_btn": "Archives"
+  "map_footer_archives_btn": "Archives",
+  "map_open_access_badge": "Accès Libre"
 }

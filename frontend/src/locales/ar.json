@@ -11310,5 +11310,6 @@
   "legacy.map_sources_open_link": "فتح في تبويب جديد",
   "map_cote_reference_only": "مرجع أرشيفي",
   "map_gov_archives_readonly": "الأرصدة الوثائقية لولاية {gov} — اطلاع إرشادي",
-  "map_footer_archives_btn": "الأرشيف"
+  "map_footer_archives_btn": "الأرشيف",
+  "map_open_access_badge": "وصول مفتوح"
 }

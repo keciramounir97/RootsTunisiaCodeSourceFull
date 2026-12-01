@@ -68,16 +68,14 @@ function renderSectionWithAuth(user: any) {
   );
 }
 
-describe("InteractiveMap Access Gate & Redesign", () => {
-  it("blocks guest / unauthenticated users with luxury paywall on /interactive-map", () => {
+describe("InteractiveMap Open Access & Redesign", () => {
+  it("grants full open access to guest / unauthenticated users without paywall", () => {
     renderInteractiveMapWithAuth(null);
-    expect(
-      screen.getAllByText(/Atlas Archivistique|Archival Atlas/i)[0]
-    ).toBeInTheDocument();
-    expect(screen.getByText(/S'abonner|Subscribe|Unlock/i)).toBeInTheDocument();
+    expect(screen.getByTestId("leaflet-map-container")).toBeInTheDocument();
+    expect(screen.queryByText(/S'abonner au Palier|Subscribe to Researcher/i)).not.toBeInTheDocument();
   });
 
-  it("blocks free tier (tier 1) users with paywall", () => {
+  it("grants full open access to free tier (tier 1) users without paywall", () => {
     const freemiumUser = {
       id: 99,
       email: "freemium@test.com",
@@ -86,9 +84,8 @@ describe("InteractiveMap Access Gate & Redesign", () => {
       subscription_plan: "free",
     };
     renderInteractiveMapWithAuth(freemiumUser);
-    expect(
-      screen.getAllByText(/Atlas Archivistique|Archival Atlas/i)[0]
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("leaflet-map-container")).toBeInTheDocument();
+    expect(screen.queryByText(/S'abonner au Palier|Subscribe to Researcher/i)).not.toBeInTheDocument();
   });
 
   it("grants full access to Tier 1 Paid (Tier 2 'Chercheur')", () => {
@@ -100,7 +97,7 @@ describe("InteractiveMap Access Gate & Redesign", () => {
       subscription_plan: "premium",
     };
     renderInteractiveMapWithAuth(tier1User);
-    expect(screen.getByText(/Membre Chercheur|Researcher Member/i)).toBeInTheDocument();
+    expect(screen.getByText(/Accès Libre|Open Access/i)).toBeInTheDocument();
     expect(screen.getByTestId("leaflet-map-container")).toBeInTheDocument();
   });
 
@@ -113,7 +110,7 @@ describe("InteractiveMap Access Gate & Redesign", () => {
       subscription_plan: "historian",
     };
     renderInteractiveMapWithAuth(tier2User);
-    expect(screen.getByText(/Membre Historien|Historian Member/i)).toBeInTheDocument();
+    expect(screen.getByText(/Accès Libre|Open Access/i)).toBeInTheDocument();
     expect(screen.getByTestId("leaflet-map-container")).toBeInTheDocument();
   });
 
@@ -129,7 +126,7 @@ describe("InteractiveMap Access Gate & Redesign", () => {
     expect(screen.getByTestId("leaflet-map-container")).toBeInTheDocument();
   });
 
-  it("allows freemium users to see the embedded section freely with gold preview badge", () => {
+  it("allows freemium users to see the embedded section freely without subscribe-to-unlock banner", () => {
     const freemiumUser = {
       id: 99,
       email: "freemium@test.com",
@@ -139,8 +136,8 @@ describe("InteractiveMap Access Gate & Redesign", () => {
     renderSectionWithAuth(freemiumUser);
     expect(screen.getByTestId("leaflet-map-container")).toBeInTheDocument();
     expect(
-      screen.getByText(/Aperçu Découverte|Discovery Preview/i)
-    ).toBeInTheDocument();
+      screen.queryByText(/Aperçu Découverte|Discovery Preview|Débloquer la Carte Complète/i)
+    ).not.toBeInTheDocument();
   });
 
   it("switches to tribes mode and displays tribal confederations and territories", () => {

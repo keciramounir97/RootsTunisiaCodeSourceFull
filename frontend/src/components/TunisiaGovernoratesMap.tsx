@@ -797,18 +797,6 @@ export default function TunisiaGovernoratesMap({
   hideHeaderBanners?: boolean;
 } = {}) {
   const { t, isRtl, locale } = useTranslation();
-  const { user, isAdmin } = useAuth();
-
-  const normalizedRole = Number(user?.role);
-  const isPlatformAdmin = isAdmin || normalizedRole === 1 || normalizedRole === 3;
-  const userTierId = Number(user?.tier_id ?? (typeof user?.tier === "number" ? user?.tier : 1));
-  const planSlug = String(user?.subscription_plan || user?.tier || "").toLowerCase();
-  const isPaidPlan =
-    planSlug.includes("premium") ||
-    planSlug.includes("historian") ||
-    planSlug.includes("chercheur") ||
-    planSlug.includes("pro");
-  const hasPaidAccess = isPlatformAdmin || userTierId >= 2 || isPaidPlan;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeRegion, setActiveRegion] = useState<RegionId>("all_tunisia");
@@ -1096,50 +1084,21 @@ export default function TunisiaGovernoratesMap({
           {t("map_atlas_intro")}
         </p>
 
-        {/* Choice: manipulate section directly OR navigate to full page & Freemium banner */}
+        {/* Choice: manipulate section directly OR navigate to full page */}
         {!hideHeaderBanners && (
-          <>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                to="/interactive-map"
-                className="btn-base btn-gold inline-flex items-center gap-2 text-xs sm:text-sm px-6 py-3 rounded-xl shadow-xl hover:scale-[1.03] transition-transform font-bold"
-              >
-                <Compass className="h-4 w-4" />
-                <span>{t("map_btn_open_fullscreen", "Ouvrir la Carte Interactive Pleine Page ↗")}</span>
-                <ExternalLink className="h-3.5 w-3.5 rtl:-scale-x-100" />
-              </Link>
-              <span className="text-xs text-[var(--muted-foreground)] font-mono">
-                {t("map_full_page_hint", "Manipulez directement ci-dessous ou ouvrez en page dédiée plein écran")}
-              </span>
-            </div>
-
-            {!hasPaidAccess && (
-              <div className="surface-card rounded-2xl border-2 border-[var(--gold)]/45 bg-gradient-to-r from-[var(--gold)]/10 via-[var(--card)] to-[var(--gold)]/10 p-4 sm:p-5 my-5 max-w-3xl mx-auto shadow-md">
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-start">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-[var(--gold)]/20 text-[var(--gold)] shrink-0 border border-[var(--gold)]/35 shadow-sm">
-                      <Crown className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-mono uppercase tracking-wider font-extrabold text-[var(--gold)] block">
-                        {t("map_freemium_preview_badge", "Aperçu Découverte · Version Complète pour Abonnés (Paliers 1 & 2)")}
-                      </span>
-                      <p className="text-xs text-[var(--foreground)]/90 mt-0.5 leading-relaxed">
-                        {t("map_freemium_preview_desc", "Vous explorez actuellement l'aperçu gratuit de la section. La carte plein écran avec dossiers tribaux complets et registres de la Majba est réservée aux abonnés des Paliers 1 & 2.")}
-                      </p>
-                    </div>
-                  </div>
-                  <Link
-                    to="/interactive-map"
-                    className="btn-base btn-gold text-xs px-4 py-2.5 shrink-0 rounded-xl shadow-sm font-bold inline-flex items-center gap-2 whitespace-nowrap hover:scale-[1.02] transition-transform"
-                  >
-                    <Lock className="h-3.5 w-3.5" />
-                    <span>{t("map_freemium_unlock_cta", "Débloquer la Carte Complète (Paliers 1 & 2)")}</span>
-                  </Link>
-                </div>
-              </div>
-            )}
-          </>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              to="/interactive-map"
+              className="btn-base btn-gold inline-flex items-center gap-2 text-xs sm:text-sm px-6 py-3 rounded-xl shadow-xl hover:scale-[1.03] transition-transform font-bold"
+            >
+              <Compass className="h-4 w-4" />
+              <span>{t("map_btn_open_fullscreen", "Ouvrir la Carte Interactive Pleine Page ↗")}</span>
+              <ExternalLink className="h-3.5 w-3.5 rtl:-scale-x-100" />
+            </Link>
+            <span className="text-xs text-[var(--muted-foreground)] font-mono">
+              {t("map_full_page_hint", "Manipulez directement ci-dessous ou ouvrez en page dédiée plein écran")}
+            </span>
+          </div>
         )}
       </div>
 
@@ -1382,11 +1341,11 @@ export default function TunisiaGovernoratesMap({
 
               <Link
                 to="/interactive-map"
-                title={hasPaidAccess ? t("map_open_full_page", "Ouvrir la Carte Interactive Complète") : t("map_freemium_unlock_cta", "Débloquer la Carte Complète (Paliers 1 & 2)")}
+                title={t("map_open_full_page", "Ouvrir la Carte Interactive Complète")}
                 className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-[var(--gold)]/40 bg-[var(--gold)]/10 px-2.5 py-1.5 text-[0.68rem] font-bold text-[var(--gold)] hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)] transition-colors"
               >
-                {hasPaidAccess ? <Maximize2 className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
-                <span>{hasPaidAccess ? t("map_full_page_short", "Pleine Page") : t("map_full_version_short", "Version Complète")}</span>
+                <Maximize2 className="h-3 w-3" />
+                <span>{t("map_full_page_short", "Pleine Page")}</span>
               </Link>
             </div>
           </div>

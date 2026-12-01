@@ -11310,5 +11310,6 @@
   "legacy.map_sources_open_link": "Open in a new tab",
   "map_cote_reference_only": "Archival reference",
   "map_gov_archives_readonly": "Documentary holdings of {gov} — informational consultation",
-  "map_footer_archives_btn": "Archives"
+  "map_footer_archives_btn": "Archives",
+  "map_open_access_badge": "Open Access"
 }

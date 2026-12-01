@@ -122,7 +122,7 @@ describe("Interactive Map, TunisiaGovernoratesMap & MaghrebTribesMap 6-Language 
     });
   });
 
-  it("translates the InteractiveMap paywall, benefits, SEO tags, and direction across all 6 languages", async () => {
+  it("renders InteractiveMap freely unlocked for guests with translated SEO tags and direction across all 6 languages", async () => {
     for (const locale of SUPPORTED_LOCALES) {
       localStorage.setItem("locale", locale);
       const t = (key: string) => tForLocale(locale, key);
@@ -135,26 +135,16 @@ describe("Interactive Map, TunisiaGovernoratesMap & MaghrebTribesMap 6-Language 
       expect(document.documentElement.lang).toBe(locale);
 
       await waitFor(() => {
-        expect(document.title).toContain(t("seo_map_title"));
+        expect(document.title).toContain(t("seo_map_unlocked_title"));
       });
       expect(document.head.querySelector('meta[name="description"]')?.getAttribute("content")).toBe(
-        t("seo_map_desc"),
+        t("seo_map_unlocked_desc"),
       );
 
-      expect(screen.getByText(t("map_access_locked_title"))).toBeInTheDocument();
-      expect(screen.getByText(t("map_access_locked_subtitle"))).toBeInTheDocument();
-      expect(screen.getByText(t("map_access_benefit_1"))).toBeInTheDocument();
-      expect(screen.getByText(t("map_access_benefit_2"))).toBeInTheDocument();
-      expect(screen.getByText(t("map_access_benefit_3"))).toBeInTheDocument();
-      expect(screen.getByText(t("map_access_benefit_4"))).toBeInTheDocument();
-      expect(screen.getByText(t("map_access_locked_cta"))).toBeInTheDocument();
-      expect(screen.getByText(t("map_access_locked_login"))).toBeInTheDocument();
-      expect(screen.getByText(t("map_access_locked_explore_home"))).toBeInTheDocument();
-
-      if (locale !== "fr") {
-        expect(screen.queryByText("S'abonner au Palier Chercheur ou Historien")).not.toBeInTheDocument();
-        expect(screen.queryByText("Explorer la section d'aperçu gratuite sur la page d'accueil")).not.toBeInTheDocument();
-      }
+      expect(screen.getByTestId("leaflet-map-container")).toBeInTheDocument();
+      expect(screen.getByText(t("map_open_access_badge"))).toBeInTheDocument();
+      expect(screen.queryByText(t("map_access_locked_title"))).not.toBeInTheDocument();
+      expect(screen.queryByText(t("map_access_locked_cta"))).not.toBeInTheDocument();
 
       unmount();
     }
@@ -184,8 +174,8 @@ describe("Interactive Map, TunisiaGovernoratesMap & MaghrebTribesMap 6-Language 
         t("seo_map_unlocked_desc"),
       );
 
-      // Header VIP badge (tier_id: 2 maps to Tier 1 Researcher badge) & search input
-      expect(screen.getByText(t("map_vip_badge_tier1"))).toBeInTheDocument();
+      // Header Open Access badge & search input
+      expect(screen.getByText(t("map_open_access_badge"))).toBeInTheDocument();
       expect(screen.getByPlaceholderText(t("map_explorer_search_placeholder"))).toBeInTheDocument();
 
       // Segmented 4 explorer mode buttons
@@ -321,9 +311,8 @@ describe("Interactive Map, TunisiaGovernoratesMap & MaghrebTribesMap 6-Language 
       expect(screen.getByText(t("map_atlas_eyebrow"))).toBeInTheDocument();
       expect(screen.getByText(t("map_atlas_title"))).toBeInTheDocument();
       expect(screen.getByText(t("map_atlas_intro"))).toBeInTheDocument();
-      expect(screen.getByText(t("map_freemium_preview_badge"))).toBeInTheDocument();
-      expect(screen.getByText(t("map_freemium_preview_desc"))).toBeInTheDocument();
-      expect(screen.getByText(t("map_freemium_unlock_cta"))).toBeInTheDocument();
+      expect(screen.queryByText(t("map_freemium_preview_badge"))).not.toBeInTheDocument();
+      expect(screen.queryByText(t("map_freemium_unlock_cta"))).not.toBeInTheDocument();
       expect(
         screen.getAllByRole("button", { name: new RegExp(`^${escapeRe(t("map_tab_regions"))}`) }).length,
       ).toBeGreaterThan(0);
