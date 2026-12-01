@@ -1,7 +1,7 @@
 import { Injectable, Inject, NotFoundException, ForbiddenException, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { Gallery } from '../../models/Gallery';
 import { ActivityService } from '../activity/activity.service';
-import { resolveStoredFilePath, safeUnlink } from '../../common/utils/file.utils';
+import { resolveExistingStoredFilePath, resolveStoredFilePath, safeUnlink } from '../../common/utils/file.utils';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -52,7 +52,7 @@ export class GalleryService implements OnModuleInit {
             .andWhere((b: any) => b.whereNull('image_data').orWhere('image_data', ''));
         for (const row of rows) {
             try {
-                const fp = resolveStoredFilePath(row.image_path);
+                const fp = resolveExistingStoredFilePath(row.image_path) || resolveStoredFilePath(row.image_path);
                 if (fp && fs.existsSync(fp)) {
                     await this.knex('gallery').where('id', row.id).update({
                         image_data: fs.readFileSync(fp),
@@ -70,11 +70,11 @@ export class GalleryService implements OnModuleInit {
         if (!raw || /^blob:/i.test(raw)) return false;
         if (/^https?:\/\//i.test(raw) || raw.startsWith('/assets/')) return true;
         if (Number(row?.has_image_backup) === 1) return true;
-        const fp = resolveStoredFilePath(raw);
+        const fp = resolveExistingStoredFilePath(raw);
         if (fp && fs.existsSync(fp)) return true;
         if (raw.includes('/uploads/') || raw.startsWith('uploads/')) return false;
         // Bare filenames without /uploads/ prefix (e.g. legacy UUIDs) must exist in uploads/gallery
-        const galleryFp = resolveStoredFilePath(`/uploads/gallery/${raw.replace(/^\/+/, '')}`);
+        const galleryFp = resolveExistingStoredFilePath(`/uploads/gallery/${raw.replace(/^\/+/, '')}`);
         return Boolean(galleryFp && fs.existsSync(galleryFp));
     }
 

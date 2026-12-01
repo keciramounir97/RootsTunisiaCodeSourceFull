@@ -7,7 +7,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CreateGalleryDto, UpdateGalleryDto } from './dto/gallery.dto';
 import { getStoredFilePayload } from '../../common/utils/db-file.util';
-import { resolveStoredFilePath } from '../../common/utils/file.utils';
+import { resolveExistingStoredFilePath, resolveStoredFilePath } from '../../common/utils/file.utils';
 import { Response } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -42,7 +42,7 @@ export class GalleryController {
             return res.type(stored.mimeType).send(stored.data);
         }
 
-        const filePath = resolveStoredFilePath(item.image_path);
+        const filePath = resolveExistingStoredFilePath(item.image_path) || resolveStoredFilePath(item.image_path);
         if (filePath && fs.existsSync(filePath)) {
             const mime = path.extname(filePath).toLowerCase() === '.png' ? 'image/png' : 'image/jpeg';
             res.type(mime);
