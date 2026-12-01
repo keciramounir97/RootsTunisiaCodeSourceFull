@@ -78,16 +78,32 @@ export class GalleryService implements OnModuleInit {
     }
 
     async listPublic() {
-        const rows = await Gallery.query(this.knex)
-            .select(
-                'id', 'title', 'description', 'category', 'image_path', 'is_public', 'location', 'year',
-                'photographer', 'seed_key', 'show_details', 'uploaded_by', 'created_at', 'updated_at',
-                this.knex.raw('(CASE WHEN image_data IS NOT NULL AND LENGTH(image_data) > 0 THEN 1 ELSE 0 END) as has_image_backup'),
-            )
+        const colInfo = await this.knex('gallery').columnInfo();
+        const colNames = Object.keys(colInfo || {});
+        const hasBackupCol = colNames.includes('image_data');
+        const selectCols: any[] = colNames
+            .filter((col) => col !== 'image_data')
+            .map((col) => `gallery.${col}`);
+
+        if (hasBackupCol) {
+            selectCols.push(
+                this.knex.raw(
+                    '(CASE WHEN gallery.image_data IS NOT NULL AND LENGTH(gallery.image_data) > 0 THEN 1 ELSE 0 END) as has_image_backup',
+                ),
+            );
+        }
+
+        const query = Gallery.query(this.knex)
             .where('is_public', true)
             .orderBy('created_at', 'desc')
             .withGraphFetched('uploader')
             .modifyGraph('uploader', (builder) => builder.select('id', 'full_name'));
+
+        if (selectCols.length > 0) {
+            query.select(selectCols);
+        }
+
+        const rows = await query;
         return (rows || []).filter((r: any) => this.isPublicAssetAvailable(r));
     }
 
