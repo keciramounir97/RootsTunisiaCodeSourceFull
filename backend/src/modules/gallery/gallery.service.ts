@@ -30,9 +30,52 @@ export class GalleryService implements OnModuleInit {
             if (!(await this.knex.schema.hasColumn('gallery', 'tree_id'))) {
                 await this.knex.schema.alterTable('gallery', (t: any) => t.integer('tree_id').unsigned().nullable());
             }
+            await this.removeTestPlaceholderRows();
             await this.backfillImageData();
         } catch (err: any) {
             console.warn(`Gallery file-backup init skipped: ${err?.message || err}`);
+        }
+    }
+
+    private isTestPlaceholderRow(row: any): boolean {
+        const title = String(row?.title || '').trim().toLowerCase();
+        const desc = String(row?.description || '').trim().toLowerCase();
+        const imgPath = String(row?.image_path || '').trim().toLowerCase();
+        if (
+            title === 'test test' ||
+            title === 'git cheat sheet' ||
+            title === 'test upload' ||
+            title === 'test image'
+        ) {
+            return true;
+        }
+        if (
+            /git[\s_-]*cheat[\s_-]*sheet|cheatsheet|cheat[\s_-]+sheet/i.test(title) ||
+            /git[\s_-]*cheat[\s_-]*sheet|cheatsheet|cheat[\s_-]+sheet/i.test(desc) ||
+            /git[\s_-]*cheat[\s_-]*sheet|cheatsheet|cheat[\s_-]+sheet/i.test(imgPath)
+        ) {
+            return true;
+        }
+        return false;
+    }
+
+    private async removeTestPlaceholderRows() {
+        try {
+            const candidates = await this.knex('gallery').select('id', 'title', 'description', 'image_path');
+            const toDelete = (candidates || []).filter((r: any) => this.isTestPlaceholderRow(r));
+            for (const row of toDelete) {
+                try {
+                    if (row.image_path) {
+                        const fp = resolveExistingStoredFilePath(row.image_path) || resolveStoredFilePath(row.image_path);
+                        if (fp) safeUnlink(fp);
+                    }
+                    await this.knex('gallery').where('id', row.id).del();
+                } catch {
+                    // Non-fatal cleanup
+                }
+            }
+        } catch {
+            // Non-fatal on startup
         }
     }
 
@@ -105,7 +148,7 @@ export class GalleryService implements OnModuleInit {
         }
 
         const rows = await query;
-        return (rows || []).filter((r: any) => this.isPublicAssetAvailable(r));
+        return (rows || []).filter((r: any) => !this.isTestPlaceholderRow(r) && this.isPublicAssetAvailable(r));
     }
 
     async getPublic(id: number) {

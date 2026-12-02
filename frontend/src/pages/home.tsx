@@ -34,7 +34,7 @@ import carthageRuins from "../assets/01_Carthage_Ancient_Ruins_Landscape.jpg";
 import elJemPanorama from "../assets/04_El_Jem_Amphitheater_Panorama.jpg";
 import sidiBouSaidDoors from "../assets/11_Sidi_Bou_Said_Blue_Doors_Bougainvillea.jpg";
 import kairouanMosque from "../assets/14_Kairouan_Mosque_Arched_Doorways_Dome.jpg";
-import medinaDoor from "../assets/16_Medina_Ornate_Door_Blue_Grille.jpg";
+const medinaDoor = "/assets/16_Medina_Ornate_Door_Blue_Grille.jpg";
 import fortressPalms from "../assets/17_Fortress_Aerial_Courtyard_Palms.jpg";
 import sidiBouSaid from "../assets/slider-sidibousaid.jpg";
 import kairouan from "../assets/slider-kairouan.jpg";
@@ -69,6 +69,7 @@ import {
   resolveGalleryItemUrl,
   getTrackedUploads,
   fetchBatchSocialCounts,
+  isFakeOrLegacyGalleryItem,
 } from "../utils/gallerySocial";
 
 function resolveBannerUrl(pathOrUrl?: string | null) {
@@ -336,6 +337,7 @@ export default function Home() {
   const { t, isRtl, locale } = useTranslation();
   const { user } = useAuth();
   const [active, setActive] = useState(0);
+  const [preloadNextSlide, setPreloadNextSlide] = useState(false);
   const [bannerSlides, setBannerSlides] = useState<any[]>(slides);
   const { getText, getImage } = useSiteContent();
   const apiRoot = useMemo(() => getApiRoot(), []);
@@ -495,18 +497,19 @@ export default function Home() {
         let galleryItems: any[] = [];
         let docImages: any[] = [];
 
-        try {
-          const { data } = await api.get("/gallery");
+        const [galleryRes, docRes] = await Promise.allSettled([
+          api.get("/gallery"),
+          api.get("/documents?type=image"),
+        ]);
+
+        if (galleryRes.status === "fulfilled") {
+          const data = galleryRes.value.data;
           galleryItems = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-        } catch {
-          // ignore
         }
 
-        try {
-          const { data } = await api.get("/documents?type=image");
+        if (docRes.status === "fulfilled") {
+          const data = docRes.value.data;
           docImages = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-        } catch {
-          // ignore
         }
 
         const formattedGallery = galleryItems.map((it: any) => {
@@ -573,6 +576,7 @@ export default function Home() {
         const combined = [...tracked, ...formattedGallery, ...formattedDocs, ...curated];
         const seenIds = new Set<string>();
         const deduped = combined.filter((item) => {
+          if (isFakeOrLegacyGalleryItem(item)) return false;
           const k = String(item.id);
           if (seenIds.has(k)) return false;
           seenIds.add(k);
@@ -669,6 +673,11 @@ export default function Home() {
   }, [apiRoot, t]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setPreloadNextSlide(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     if (!activeSlides.length) return;
     setActive(0);
     const id = setInterval(() => setActive((i) => (i + 1) % activeSlides.length), 6000);
@@ -736,8 +745,10 @@ export default function Home() {
         <div className="frame-gold relative mx-auto w-full max-w-[var(--content-max)] overflow-hidden rounded-md min-h-[460px] sm:min-h-[540px] lg:min-h-[600px] flex items-center justify-center">
           {activeSlides.map((s, i) => {
             const isActive = i === active;
-            const isNext = i === (active + 1) % Math.max(activeSlides.length, 1);
-            // Only mount active + next slides to avoid downloading every hero JPG up front.
+            const isNext =
+              (preloadNextSlide || active !== 0) &&
+              i === (active + 1) % Math.max(activeSlides.length, 1);
+            // Only mount the active slide on initial paint so LCP does not compete with slide #2.
             if (!isActive && !isNext) return null;
             return (
               <img

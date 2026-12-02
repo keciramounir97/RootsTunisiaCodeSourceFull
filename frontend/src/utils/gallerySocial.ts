@@ -11,7 +11,44 @@ export interface SocialComment {
 const STORAGE_PREFIX = "roots_social_";
 const UPLOADS_STORAGE_KEY = "roots_custom_uploads_v2";
 
-// One-time client cleanup of legacy hardcoded fake likes and old mock article cache
+export function isFakeOrLegacyGalleryItem(item: any): boolean {
+  if (!item) return true;
+  const title = String(item.title || item.name || "").toLowerCase().trim();
+  const desc = String(item.description || item.caption || "").toLowerCase().trim();
+  const img = String(
+    item.imageUrl || item.image_path || item.imagePath || item.image || item.url || ""
+  ).toLowerCase().trim();
+
+  if (
+    title === "test test" ||
+    title === "git cheat sheet" ||
+    title === "test upload" ||
+    title === "test image" ||
+    /git[\s_-]*cheat[\s_-]*sheet|cheatsheet|cheat[\s_-]+sheet/i.test(`${title} ${desc} ${img}`)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+// One-time client cleanup of legacy hardcoded fake likes, test uploads, and old mock article cache
+if (typeof window !== "undefined") {
+  try {
+    const rawUploads = localStorage.getItem(UPLOADS_STORAGE_KEY);
+    if (rawUploads) {
+      const store = JSON.parse(rawUploads);
+      if (store && typeof store === "object" && Array.isArray(store.images)) {
+        const cleaned = store.images.filter((it: any) => !isFakeOrLegacyGalleryItem(it));
+        if (cleaned.length !== store.images.length) {
+          store.images = cleaned;
+          localStorage.setItem(UPLOADS_STORAGE_KEY, JSON.stringify(store));
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
 if (typeof window !== "undefined") {
   try {
     const keysToRemove: string[] = [];

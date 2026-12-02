@@ -127,15 +127,6 @@ export default defineConfig({
             const base = path.basename(id, ".json");
             return `locale-${base}`;
           }
-          if (
-            id.includes("sourceFallbackTranslations") ||
-            id.includes("generatedTranslations") ||
-            id.includes("featureTranslations") ||
-            id.includes("siteAdditionTranslations") ||
-            id.includes("englishGeneratedTranslations")
-          ) {
-            return "i18n-helpers";
-          }
           if (id.includes("node_modules/d3")) {
             return "d3-vendor";
           }

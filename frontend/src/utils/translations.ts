@@ -27,16 +27,6 @@ export const RTL_LOCALES: SupportedLocale[] = ["ar"];
 
 type Dict = Record<string, string>;
 
-function filterArabic(dict: Dict = {}): Dict {
-  const result: Dict = {};
-  for (const [k, v] of Object.entries(dict)) {
-    if (typeof v === "string" && /[\u0600-\u06FF]/.test(v)) {
-      result[k] = v;
-    }
-  }
-  return result;
-}
-
 const AR_FALLBACK_PHRASES: Dict = {
   home: "الرئيسية",
   dashboard: "لوحة القيادة",
@@ -182,17 +172,6 @@ const AR_FALLBACK_PHRASES: Dict = {
   get_started: "ابدأ الآن",
 };
 
-type LocaleHelpers = {
-  SOURCE_FALLBACK_TRANSLATIONS: Partial<Record<SupportedLocale, Dict>>;
-  AUTO_TRANSLATIONS: Partial<Record<SupportedLocale, Dict>>;
-  FEATURE_TRANSLATIONS: Partial<Record<SupportedLocale, Dict>>;
-  ADDITION_TRANSLATIONS: Partial<Record<SupportedLocale, Dict>>;
-  englishGeneratedTranslations: Dict;
-};
-
-let helpers: LocaleHelpers | null = null;
-let helpersPromise: Promise<LocaleHelpers> | null = null;
-
 const localeJsonLoaders: Record<SupportedLocale, () => Promise<Dict>> = {
   fr: async () => frJson as unknown as Dict,
   en: () => import("../locales/en.json").then((m) => m.default as unknown as Dict),
@@ -202,73 +181,24 @@ const localeJsonLoaders: Record<SupportedLocale, () => Promise<Dict>> = {
   mt: () => import("../locales/mt.json").then((m) => m.default as unknown as Dict),
 };
 
+// All 6 locale JSON files are pre-merged and deduplicated at build/source time,
+// so French is 100% ready synchronously and non-default locales load a single lean JSON chunk.
 const dictionaries: Partial<Record<SupportedLocale, Dict>> = {
-  // Ship default locale immediately; enrich with helpers asynchronously.
-  fr: { ...(frJson as unknown as Dict) },
+  fr: frJson as unknown as Dict,
 };
 
 const loadedLocales = new Set<SupportedLocale>(["fr"]);
 const loadingLocales = new Map<SupportedLocale, Promise<void>>();
-let helpersMergedIntoFr = false;
 
-async function loadHelpers(): Promise<LocaleHelpers> {
-  if (helpers) return helpers;
-  if (!helpersPromise) {
-    helpersPromise = Promise.all([
-      import("./sourceFallbackTranslations"),
-      import("./generatedTranslations"),
-      import("./featureTranslations"),
-      import("./siteAdditionTranslations"),
-      import("./englishGeneratedTranslations"),
-    ]).then(
-      ([
-        sourceFallback,
-        generated,
-        feature,
-        addition,
-        englishGenerated,
-      ]) => {
-        helpers = {
-          SOURCE_FALLBACK_TRANSLATIONS: sourceFallback.SOURCE_FALLBACK_TRANSLATIONS,
-          AUTO_TRANSLATIONS: generated.AUTO_TRANSLATIONS,
-          FEATURE_TRANSLATIONS: feature.FEATURE_TRANSLATIONS,
-          ADDITION_TRANSLATIONS: addition.ADDITION_TRANSLATIONS,
-          englishGeneratedTranslations: englishGenerated.englishGeneratedTranslations,
-        };
-        return helpers;
-      }
-    );
+function lookupKey(dict: Dict | undefined, key: string): string | undefined {
+  if (!dict) return undefined;
+  let cur = key;
+  while (true) {
+    const val = dict[cur];
+    if (val) return val;
+    if (!cur.startsWith("legacy.")) return undefined;
+    cur = cur.slice(7);
   }
-  return helpersPromise;
-}
-
-function mergeLocale(locale: SupportedLocale, json: Dict, h: LocaleHelpers): Dict {
-  if (locale === "ar") {
-    return {
-      ...filterArabic(h.SOURCE_FALLBACK_TRANSLATIONS.ar),
-      ...filterArabic(h.AUTO_TRANSLATIONS.ar),
-      ...filterArabic(h.FEATURE_TRANSLATIONS.ar),
-      ...json,
-      ...filterArabic(h.ADDITION_TRANSLATIONS.ar),
-    };
-  }
-  if (locale === "en") {
-    return {
-      ...h.englishGeneratedTranslations,
-      ...(h.SOURCE_FALLBACK_TRANSLATIONS.en || {}),
-      ...(h.AUTO_TRANSLATIONS.en || {}),
-      ...(h.FEATURE_TRANSLATIONS.en || {}),
-      ...json,
-      ...(h.ADDITION_TRANSLATIONS.en || {}),
-    };
-  }
-  return {
-    ...(h.SOURCE_FALLBACK_TRANSLATIONS[locale] || {}),
-    ...(h.AUTO_TRANSLATIONS[locale] || {}),
-    ...(h.FEATURE_TRANSLATIONS[locale] || {}),
-    ...json,
-    ...(h.ADDITION_TRANSLATIONS[locale] || {}),
-  };
 }
 
 /** Load locale dictionaries on demand (keeps initial JS bundle lean). */
@@ -277,15 +207,7 @@ export async function ensureLocaleLoaded(locale: string): Promise<void> {
     ? (locale || DEFAULT_LOCALE).toLowerCase()
     : DEFAULT_LOCALE) as SupportedLocale;
 
-  const h = await loadHelpers();
-
-  if (!helpersMergedIntoFr) {
-    dictionaries.fr = mergeLocale("fr", frJson as unknown as Dict, h);
-    helpersMergedIntoFr = true;
-    loadedLocales.add("fr");
-  }
-
-  if (normalized === "fr" || (loadedLocales.has(normalized) && dictionaries[normalized])) {
+  if (loadedLocales.has(normalized) && dictionaries[normalized]) {
     return;
   }
 
@@ -297,7 +219,7 @@ export async function ensureLocaleLoaded(locale: string): Promise<void> {
 
   const task = (async () => {
     const json = await localeJsonLoaders[normalized]();
-    dictionaries[normalized] = mergeLocale(normalized, json, h);
+    dictionaries[normalized] = json;
     loadedLocales.add(normalized);
   })();
 
@@ -309,9 +231,9 @@ export async function ensureLocaleLoaded(locale: string): Promise<void> {
   }
 }
 
-/** Warm helpers + default locale in the background after first paint. */
+/** No-op: default locale (fr) is already pre-merged and synchronously available. */
 export function prefetchDefaultLocale(): void {
-  void ensureLocaleLoaded(DEFAULT_LOCALE);
+  // Default locale is complete on initial load.
 }
 
 export function isRtlLocale(locale: string): boolean {
@@ -328,23 +250,17 @@ export function tForLocale(locale: string, key: string, fallback?: string): stri
   const isAr = normalizedLocale === "ar";
   const dict = dictionaries[normalizedLocale] || dictionaries.fr;
 
-  if (dict && dict[key]) {
-    if (!isAr || /[\u0600-\u06FF]/.test(dict[key])) {
-      return dict[key];
-    }
-  }
-
-  const rawFb = helpers?.SOURCE_FALLBACK_TRANSLATIONS?.[normalizedLocale];
-  if (rawFb && rawFb[key]) {
-    if (!isAr || /[\u0600-\u06FF]/.test(rawFb[key])) {
-      return rawFb[key];
+  const direct = lookupKey(dict, key);
+  if (direct) {
+    if (!isAr || /[\u0600-\u06FF]/.test(direct)) {
+      return direct;
     }
   }
 
   if (isAr) {
-    const arDict = dictionaries.ar;
-    if (arDict?.[key] && /[\u0600-\u06FF]/.test(arDict[key])) {
-      return arDict[key];
+    const arVal = lookupKey(dictionaries.ar, key);
+    if (arVal && /[\u0600-\u06FF]/.test(arVal)) {
+      return arVal;
     }
     if (fallback !== undefined && /[\u0600-\u06FF]/.test(fallback)) {
       return fallback;
@@ -355,7 +271,7 @@ export function tForLocale(locale: string, key: string, fallback?: string): stri
         return AR_FALLBACK_PHRASES[lowerFb];
       }
     }
-    const lowerKey = key.replace(/[._]/g, " ").trim().toLowerCase();
+    const lowerKey = key.replace(/^((?:legacy\.)+)/, "").replace(/[._]/g, " ").trim().toLowerCase();
     if (AR_FALLBACK_PHRASES[lowerKey]) {
       return AR_FALLBACK_PHRASES[lowerKey];
     }
@@ -372,16 +288,14 @@ export function tForLocale(locale: string, key: string, fallback?: string): stri
     return AR_FALLBACK_PHRASES[parts[0]] || "جذور تونس";
   }
 
-  if (dictionaries.fr && dictionaries.fr[key]) {
-    return dictionaries.fr[key];
+  const frVal = lookupKey(dictionaries.fr, key);
+  if (frVal) {
+    return frVal;
   }
 
-  if (dictionaries.en && dictionaries.en[key]) {
-    return dictionaries.en[key];
-  }
-
-  if (helpers?.SOURCE_FALLBACK_TRANSLATIONS?.en?.[key]) {
-    return helpers.SOURCE_FALLBACK_TRANSLATIONS.en[key];
+  const enVal = lookupKey(dictionaries.en, key);
+  if (enVal) {
+    return enVal;
   }
 
   if (fallback !== undefined) {

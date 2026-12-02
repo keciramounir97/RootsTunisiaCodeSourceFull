@@ -28,6 +28,7 @@ import {
   getTrackedUploads,
   resolveGalleryItemUrl,
   fetchBatchSocialCounts,
+  isFakeOrLegacyGalleryItem,
 } from "../utils/gallerySocial";
 import ResilientMediaImage from "../components/ResilientMediaImage";
 
@@ -202,6 +203,7 @@ export default function GalleryImages() {
 
       const seenUrls = new Set<string>();
       const combined = [...tracked, ...formatted, ...curated].filter((item) => {
+        if (isFakeOrLegacyGalleryItem(item)) return false;
         const rawUrl = String(item.imageUrl || "").trim();
         if (!rawUrl) return false;
         const normKey = rawUrl

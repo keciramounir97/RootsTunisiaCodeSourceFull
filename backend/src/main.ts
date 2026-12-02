@@ -1387,7 +1387,7 @@ async function bootstrap() {
                     url.startsWith('/api/periods') ||
                     url.startsWith('/api/site-content')
                 ) {
-                    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+                    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=15, must-revalidate');
                 }
             }
             next();
