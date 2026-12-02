@@ -88,6 +88,36 @@ export class TreesService implements OnModuleInit {
                 table.string('category', 100).nullable();
             });
         }
+        if (!(await this.knex.schema.hasColumn('family_trees', 'generations'))) {
+            await this.knex.schema.alterTable('family_trees', (table: any) => {
+                table.integer('generations').nullable();
+            });
+        }
+        await this.backfillTreeGenerations();
+    }
+
+    private async backfillTreeGenerations() {
+        try {
+            if (!(await this.knex.schema.hasColumn('family_trees', 'generations'))) return;
+            const rows = await this.knex('family_trees').select('id', 'gedcom_path', 'gedcom_text', 'generations');
+            for (const row of rows || []) {
+                let content = typeof row.gedcom_text === 'string' ? row.gedcom_text : '';
+                if (!content && row.gedcom_path) {
+                    const resolved = resolveStoredFilePath(row.gedcom_path);
+                    if (resolved && fs.existsSync(resolved)) {
+                        content = fs.readFileSync(resolved, 'utf8');
+                    }
+                }
+                const computed = content
+                    ? computeExactTreeMetricsFromContent(content, row.gedcom_path || 'tree.ged')
+                    : null;
+                if (computed && Number(row.generations) !== computed.generations) {
+                    await this.knex('family_trees').where('id', row.id).update({ generations: computed.generations });
+                }
+            }
+        } catch {
+            // Non-fatal startup sync
+        }
     }
 
     /** Purges any phantom or dummy test trees (e.g. 'New Family Tree' or

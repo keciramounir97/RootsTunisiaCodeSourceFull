@@ -34,7 +34,7 @@ import TreesBuilder, {
   isInternalBackendUrl,
   handleSafeDownloadOrOpen,
 } from "../admin/components/TreesBuilder";
-import { getTreeMetrics, computeRealGenerations, setResolvedTreeMetrics } from "../utils/treeMetrics";
+import { getTreeMetrics, computeRealGenerations, peopleHaveRelationships, setResolvedTreeMetrics } from "../utils/treeMetrics";
 
 interface FamilyCardModalProps {
   tree?: any;
@@ -500,8 +500,67 @@ export default function FamilyCardModal({ tree, individual, onClose }: FamilyCar
       }
     });
 
+    // Tree-level archival sources / references (so Aperçu des Sources shows tree-level archives too)
+    if (tree && !isIndividualModal) {
+      const treeArchSrc = cleanArchText(tree.archive_source || tree.archiveSource || tree.source || tree.provenance);
+      const treeDocCode = cleanArchText(tree.document_code || tree.documentCode);
+      const treeTitle = title || "Arbre généalogique";
+
+      const rawTreeLinks: string[] = [];
+      const pushTreeLink = (v: unknown) => {
+        if (!v) return;
+        if (Array.isArray(v)) {
+          v.forEach(pushTreeLink);
+        } else if (typeof v === "string") {
+          v.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean).forEach((s) => rawTreeLinks.push(s));
+        } else if (typeof v === "object") {
+          const obj = v as Record<string, any>;
+          if (obj.url || obj.href || obj.link) rawTreeLinks.push(String(obj.url || obj.href || obj.link).trim());
+        }
+      };
+      pushTreeLink(tree.sourceLinks || tree.source_links || tree.sources);
+
+      rawTreeLinks.forEach((rawUrl, idx) => {
+        if (!/^https?:\/\/|^\/uploads\//i.test(rawUrl)) return;
+        const key = `tree::${rawUrl}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        const kind = classifySourceLink(undefined, rawUrl);
+        list.push({
+          id: `tree-link-${idx}`,
+          memberId: "tree",
+          memberName: treeTitle,
+          memberRole: "Dossier de l'arbre",
+          url: rawUrl,
+          label: maskSourceLabel(rawUrl, rawUrl, kind),
+          kind,
+          archiveSource: treeArchSrc || undefined,
+          documentCode: treeDocCode || undefined,
+        });
+      });
+
+      if (treeArchSrc || treeDocCode) {
+        const archLabel = [treeArchSrc, treeDocCode].filter(Boolean).join(" • ");
+        const key = `tree::archive::${archLabel}`;
+        if (archLabel && !seen.has(key)) {
+          seen.add(key);
+          list.push({
+            id: "tree-archive",
+            memberId: "tree",
+            memberName: treeTitle,
+            memberRole: "Dossier de l'arbre",
+            url: /^https?:\/\//i.test(treeArchSrc) ? treeArchSrc : "",
+            label: archLabel,
+            kind: "archive",
+            archiveSource: treeArchSrc || undefined,
+            documentCode: treeDocCode || undefined,
+          });
+        }
+      }
+    }
+
     return list;
-  }, [displayPeople, locale]);
+  }, [displayPeople, locale, tree, isIndividualModal, title]);
 
   // Real exact metrics computed directly from loaded people graph
   const treeMetrics = useMemo(() => {
@@ -516,8 +575,12 @@ export default function FamilyCardModal({ tree, individual, onClose }: FamilyCar
         }
       });
       const individuals = displayPeople.length;
-      const generationsCount = individuals > 0 ? computeRealGenerations(displayPeople) : 0;
-      if (tree?.id && individuals > 0) {
+      const hasEdges = peopleHaveRelationships(displayPeople);
+      const backendGens = Number(tree?.generations ?? 0);
+      const computedGens = individuals > 0 ? computeRealGenerations(displayPeople) : 0;
+      const generationsCount =
+        !hasEdges && Number.isFinite(backendGens) && backendGens > 1 ? backendGens : computedGens;
+      if (tree?.id && individuals > 0 && (hasEdges || !(backendGens > 1))) {
         setResolvedTreeMetrics(tree.id, { individuals, generations: generationsCount });
       }
       return {
