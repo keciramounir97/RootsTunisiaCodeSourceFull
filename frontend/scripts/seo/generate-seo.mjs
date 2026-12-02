@@ -271,14 +271,14 @@ function bodyContent(route, locale) {
   const langs = locales
     .map((l) => `<a href="${localizePath(route.path, l)}" hreflang="${l}" lang="${l}" style="color:#d4a64a;margin:0 .35rem">${l.toUpperCase()}</a>`)
     .join("");
-  return `<div id="root"><div data-prerender="seo" dir="${dir}" style="max-width:960px;margin:0 auto;padding:3rem 1.25rem;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#e8dcc4;background:#1a120b;min-height:100vh;line-height:1.6">
+  return `<div id="root"></div>\n    <noscript data-prerender="seo"><div dir="${dir}" style="max-width:960px;margin:0 auto;padding:3rem 1.25rem;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#e8dcc4;background:#1a120b;min-height:100vh;line-height:1.6">
       <header><p style="letter-spacing:.2em;text-transform:uppercase;color:#d4a64a;font-size:.8rem;margin:0">${esc(siteName)}</p>
       <h1 style="font-size:1.9rem;margin:.5rem 0 1rem">${esc(title)}</h1></header>
       <main><p style="font-size:1.1rem">${esc(description)}</p>
       <nav aria-label="${esc(NAV_LABEL[locale] || "Explore")}"><h2 style="font-size:1.1rem;margin-top:2rem">${esc(NAV_LABEL[locale] || "Explore")}</h2>
       <ul style="columns:2;padding-inline-start:1.2rem">${route.path !== "/" ? `<li><a href="${localizePath("/", locale)}" style="color:#d4a64a">${esc(HOME_LABEL[locale] || "Home")}</a></li>` : ""}${nav}</ul></nav></main>
       <footer style="margin-top:2rem;font-size:.9rem">${langs}${org.email ? ` · <a href="mailto:${esc(org.email)}" style="color:#d4a64a">${esc(org.email)}</a>` : ""}</footer>
-    </div></div>`;
+    </div></noscript>`;
 }
 
 const MANAGED_META = /<meta\s[^>]*?(?:name|property)\s*=\s*"(?:description|robots|language|og:[^"]+|twitter:[^"]+)"[^>]*>\s*/gi;
@@ -289,7 +289,8 @@ function renderShell(template, route, locale) {
     .replace(MANAGED_META, "")
     .replace(/<link\s[^>]*rel="canonical"[^>]*>\s*/gi, "")
     .replace(/<link\s[^>]*rel="alternate"[^>]*hreflang[^>]*>\s*/gi, "")
-    .replace(/<script type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>\s*/gi, "");
+    .replace(/<script type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>\s*/gi, "")
+    .replace(/<noscript\s+data-prerender="seo">[\s\S]*?<\/noscript>\s*/gi, "");
   html = html.replace(/<html[^>]*>/i, `<html lang="${locale}" dir="${rtl.has(locale) ? "rtl" : "ltr"}">`);
   html = html.replace(/<\/head>/i, `    ${headTags(route, locale)}\n  </head>`);
   html = html.replace(/<div id="root">\s*<\/div>/i, bodyContent(route, locale));

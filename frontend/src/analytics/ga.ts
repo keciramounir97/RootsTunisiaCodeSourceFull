@@ -96,12 +96,20 @@ export async function sendFirstPartyPageview(payload: {
 }) {
   if (payload.path.startsWith("/admin") || payload.path.startsWith("/api")) return;
 
+  let timeZone: string | undefined;
+  try {
+    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    timeZone = undefined;
+  }
+
   const body = JSON.stringify({
     path: payload.path,
     title: payload.title,
     referrer: payload.referrer,
     locale: payload.locale,
     sessionId: getOrCreateSessionId(),
+    timeZone,
   });
   const url = `${resolveApiRoot()}/api/analytics/collect`;
 

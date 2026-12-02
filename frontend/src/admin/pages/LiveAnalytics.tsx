@@ -7,6 +7,12 @@ import AnalyticsCalendar, {
   tzOffsetMinutesForYmd,
   type AnalyticsRangeMode,
 } from "../components/AnalyticsCalendar";
+import AnalyticsCountryFilter from "../components/AnalyticsCountryFilter";
+import {
+  countryFlag,
+  getCountryDisplayName,
+  mergeCountryTraffic,
+} from "../utils/countries";
 
 type LivePayload = {
   live?: {
@@ -15,12 +21,21 @@ type LivePayload = {
     from?: string;
     to?: string;
     anchorDate?: string | null;
+    selectedCountry?: string | null;
     activeSessions?: number;
     activeVisitors?: number;
     pageviews?: number;
     topPages?: { path: string; views: number }[];
     byLocale?: { locale: string; views: number }[];
-    recent?: { path: string; title?: string; locale?: string; referrer?: string; created_at: string }[];
+    byCountry?: { countryCode: string; country: string; visitors: number; views: number }[];
+    recent?: {
+      path: string;
+      title?: string;
+      locale?: string;
+      country_code?: string | null;
+      referrer?: string;
+      created_at: string;
+    }[];
     series?: { t: string; views: number }[];
     source?: string;
     generatedAt?: string;
@@ -28,9 +43,10 @@ type LivePayload = {
   };
   googleAnalytics?: {
     configured?: boolean;
+    selectedCountry?: string | null;
     activeUsers?: number;
     topScreens?: { page: string; activeUsers: number }[];
-    byCountry?: { country: string; activeUsers: number }[];
+    byCountry?: { countryCode?: string; country: string; activeUsers: number }[];
     error?: string;
     message?: string;
     source?: string;
@@ -71,9 +87,11 @@ export function readLivePayload(payload: unknown): LivePayload {
   for (let depth = 0; depth < 3; depth += 1) {
     if (!current || typeof current !== "object") break;
     const row = current as Record<string, unknown>;
-    if (row.live || row.config || row.googleAnalytics || isLiveStats(row)) {
-      if (isLiveStats(row) && !row.live) return { live: row as LivePayload["live"] };
+    if (row.live || row.config || row.googleAnalytics) {
       return row as LivePayload;
+    }
+    if (isLiveStats(row)) {
+      return { live: row };
     }
     if (row.data && typeof row.data === "object") {
       current = row.data;
@@ -107,6 +125,7 @@ export default function LiveAnalytics() {
   const [minutes, setMinutes] = useState(30);
   const [anchor, setAnchor] = useState(todayYmd);
   const [range, setRange] = useState<AnalyticsRangeMode>("day");
+  const [selectedCountry, setSelectedCountry] = useState<string>("");
 
   const liveMinutesLabel = useMemo(() => {
     if (minutes < 60) return t("last_n_minutes", "Last {n} minutes").replace("{n}", String(minutes));
@@ -128,6 +147,9 @@ export default function LiveAnalytics() {
         params.set("date", anchor);
         params.set("range", range);
       }
+      if (selectedCountry) {
+        params.set("country", selectedCountry);
+      }
       try {
         const res = await api.get(`/admin/analytics/live?${params.toString()}`);
         setData(readLivePayload(res.data ?? res));
@@ -137,7 +159,7 @@ export default function LiveAnalytics() {
         if (!silent) setLoading(false);
       }
     },
-    [anchor, minutes, range, t],
+    [anchor, minutes, range, selectedCountry, t],
   );
 
   useEffect(() => {
@@ -168,7 +190,11 @@ export default function LiveAnalytics() {
   const maxSeries = Math.max(1, ...series.map((point) => point.views || 0));
   const seriesTotal = series.reduce((sum, point) => sum + (point.views || 0), 0);
   const byLocale = live?.byLocale || [];
-  const byCountry = ga?.byCountry || [];
+
+  const mergedCountries = useMemo(
+    () => mergeCountryTraffic(live?.byCountry || [], ga?.byCountry || [], locale),
+    [live?.byCountry, ga?.byCountry, locale],
+  );
 
   const summary = useMemo(() => {
     if (range === "live") return liveMinutesLabel;
@@ -189,6 +215,10 @@ export default function LiveAnalytics() {
     }
     return String(year);
   }, [anchor, liveMinutesLabel, locale, range]);
+
+  const selectedCountryDisplay = selectedCountry
+    ? `${countryFlag(selectedCountry)} ${getCountryDisplayName(selectedCountry, locale)}`
+    : null;
 
   const granularityLabel = t(
     `ga_bucket_${live?.seriesGranularity || "hour"}`,
@@ -225,6 +255,35 @@ export default function LiveAnalytics() {
         </div>
       ) : null}
 
+      {/* Separate Country Filter panel (independent from the calendar) */}
+      <AnalyticsCountryFilter
+        selectedCountry={selectedCountry}
+        activeCountries={mergedCountries}
+        locale={locale}
+        isRtl={isRtl}
+        labels={{
+          title: t("ga_country_filter_title", "Filter by country"),
+          subtitle: t(
+            "ga_country_filter_subtitle",
+            "Choose any country to view its visitors, or click an active country below.",
+          ),
+          allCountries: t("ga_country_all", "All countries"),
+          searchPlaceholder: t("ga_country_search", "Search a country..."),
+          selectLabel: t("ga_country_select_label", "Select country"),
+          countriesWithVisitors: t("ga_countries_with_visitors", "Countries with visitors"),
+          allCountriesGroup: t("ga_all_countries_group", "All countries"),
+          visitorsShort: t("ga_visitors_short", "visitors"),
+          clearFilter: t("ga_country_reset", "Show all countries"),
+          filteredBy: t("ga_filtered_by_country", "Filtered by country:"),
+          noCountryVisitorsYet: t(
+            "ga_no_country_visitors_yet",
+            "No visitor countries recorded for this period yet.",
+          ),
+          activeCountriesCount: t("ga_active_countries_count", "{n} active countries"),
+        }}
+        onCountryChange={setSelectedCountry}
+      />
+
       <section className="grid items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
         <AnalyticsCalendar
           anchor={anchor}
@@ -257,7 +316,7 @@ export default function LiveAnalytics() {
               <div>
                 <p>{t("active_visitors", "Active visitors")}</p>
                 <strong>{metricValue(live?.activeVisitors, hasLive, loading)}</strong>
-                <span>{summary}</span>
+                <span>{selectedCountryDisplay ? `${summary} · ${selectedCountryDisplay}` : summary}</span>
               </div>
             </article>
             <article className="easy-stat-card">
@@ -298,8 +357,12 @@ export default function LiveAnalytics() {
 
           <div className="surface-card rounded-xl border border-[var(--border)] p-4">
             <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h2 className="font-semibold">{t("traffic_over_time", "Traffic over time")}</h2>
-              <span className="text-xs text-[var(--muted-foreground)]">{summary}</span>
+              <h2 className="font-semibold text-[var(--foreground)]">
+                {t("traffic_over_time", "Traffic over time")}
+              </h2>
+              <span className="text-xs text-[var(--muted-foreground)]">
+                {selectedCountryDisplay ? `${summary} · ${selectedCountryDisplay}` : summary}
+              </span>
             </div>
             {seriesTotal === 0 ? (
               <p className="text-sm text-[var(--muted-foreground)]">{t("no_data_yet", "No data yet")}</p>
@@ -321,14 +384,14 @@ export default function LiveAnalytics() {
 
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="surface-card rounded-xl border border-[var(--border)] p-4">
-          <h2 className="mb-3 font-semibold">{t("top_pages", "Top pages")}</h2>
+          <h2 className="mb-3 font-semibold text-[var(--foreground)]">{t("top_pages", "Top pages")}</h2>
           <ul className="space-y-2">
             {(live?.topPages || []).length === 0 ? (
               <li className="text-sm text-[var(--muted-foreground)]">{t("no_data_yet", "No data yet")}</li>
             ) : (
               (live?.topPages || []).map((row) => (
                 <li key={row.path} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="truncate font-mono">{row.path}</span>
+                  <span className="truncate font-mono text-[var(--foreground)]">{row.path}</span>
                   <span className="shrink-0 font-semibold text-[var(--gold)]">{row.views ?? 0}</span>
                 </li>
               ))
@@ -337,16 +400,21 @@ export default function LiveAnalytics() {
         </div>
 
         <div className="surface-card rounded-xl border border-[var(--border)] p-4">
-          <h2 className="mb-3 font-semibold">{t("recent_pageviews", "Recent pageviews")}</h2>
+          <h2 className="mb-3 font-semibold text-[var(--foreground)]">
+            {t("recent_pageviews", "Recent pageviews")}
+          </h2>
           <div className="max-h-80 space-y-2 overflow-auto">
             {(live?.recent || []).length === 0 ? (
               <p className="text-sm text-[var(--muted-foreground)]">{t("no_data_yet", "No data yet")}</p>
             ) : (
               (live?.recent || []).map((row, idx) => (
                 <div key={`${row.created_at}-${idx}`} className="border-b border-[var(--border)]/60 pb-2 text-sm">
-                  <div className="truncate font-mono">{row.path || "/"}</div>
+                  <div className="truncate font-mono text-[var(--foreground)]">{row.path || "/"}</div>
                   <div className="text-xs text-[var(--muted-foreground)]">
                     {row.locale || "—"}
+                    {row.country_code
+                      ? ` · ${countryFlag(row.country_code)} ${getCountryDisplayName(row.country_code, locale)}`
+                      : ""}
                     {row.created_at ? ` · ${new Date(row.created_at).toLocaleString(locale)}` : ""}
                   </div>
                 </div>
@@ -360,7 +428,9 @@ export default function LiveAnalytics() {
         <div className="surface-card rounded-xl border border-[var(--border)] p-4">
           <div className="mb-3 flex items-center gap-2">
             <Globe2 className="h-4 w-4 text-[var(--gold)]" aria-hidden="true" />
-            <h2 className="font-semibold">{t("traffic_by_locale", "Traffic by locale")}</h2>
+            <h2 className="font-semibold text-[var(--foreground)]">
+              {t("traffic_by_locale", "Traffic by locale")}
+            </h2>
           </div>
           <ul className="space-y-2">
             {byLocale.length === 0 ? (
@@ -368,7 +438,7 @@ export default function LiveAnalytics() {
             ) : (
               byLocale.map((row) => (
                 <li key={row.locale} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="truncate uppercase">{row.locale || "—"}</span>
+                  <span className="truncate uppercase text-[var(--foreground)]">{row.locale || "—"}</span>
                   <span className="shrink-0 font-semibold text-[var(--gold)]">{row.views ?? 0}</span>
                 </li>
               ))
@@ -377,31 +447,67 @@ export default function LiveAnalytics() {
         </div>
 
         <div className="surface-card rounded-xl border border-[var(--border)] p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <Globe2 className="h-4 w-4 text-[var(--gold)]" aria-hidden="true" />
-            <h2 className="font-semibold">{t("traffic_by_country", "Traffic by country")}</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Globe2 className="h-4 w-4 text-[var(--gold)]" aria-hidden="true" />
+              <h2 className="font-semibold text-[var(--foreground)]">
+                {t("traffic_by_country", "Traffic by country")}
+              </h2>
+            </div>
+            {selectedCountry ? (
+              <button
+                type="button"
+                onClick={() => setSelectedCountry("")}
+                className="text-xs font-medium text-[var(--gold)] underline-offset-2 hover:underline cursor-pointer"
+              >
+                {t("ga_country_all", "All countries")}
+              </button>
+            ) : null}
           </div>
-          {analyticsNotice && byCountry.length === 0 ? (
+          {analyticsNotice && mergedCountries.length === 0 ? (
             <p className="mb-2 text-xs text-[var(--muted-foreground)]">{analyticsNotice}</p>
           ) : null}
-          <ul className="space-y-2">
-            {byCountry.length === 0 ? (
+          <ul className="space-y-1.5">
+            {mergedCountries.length === 0 ? (
               <li className="text-sm text-[var(--muted-foreground)]">{t("no_data_yet", "No data yet")}</li>
             ) : (
-              byCountry.map((row) => (
-                <li key={row.country} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="truncate">{row.country}</span>
-                  <span className="shrink-0 font-semibold text-[var(--gold)]">{row.activeUsers ?? 0}</span>
-                </li>
-              ))
+              mergedCountries.map((row) => {
+                const isSelected = selectedCountry === row.countryCode;
+                return (
+                  <li key={row.countryCode}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCountry(isSelected ? "" : row.countryCode)}
+                      className={`flex w-full items-center justify-between gap-3 rounded-lg border px-2.5 py-1.5 text-sm transition-colors cursor-pointer ${
+                        isSelected
+                          ? "border-[var(--gold)] bg-[var(--muted)] font-semibold text-[var(--foreground)]"
+                          : "border-transparent text-[var(--foreground)] hover:border-[var(--border)] hover:bg-[var(--muted)]/60"
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2 truncate">
+                        <span aria-hidden="true">{countryFlag(row.countryCode)}</span>
+                        <span className="truncate">{row.country}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="font-semibold text-[var(--gold)]">{row.visitors}</span>
+                        {row.views > 0 ? (
+                          <span className="text-xs text-[var(--muted-foreground)]">
+                            ({row.views} {t("pageviews", "Pageviews").toLowerCase()})
+                          </span>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })
             )}
           </ul>
           {(ga?.topScreens || []).length > 0 ? (
             <ul className="mt-4 space-y-1 border-t border-[var(--border)]/60 pt-3 text-sm">
               {ga!.topScreens!.map((row) => (
-                <li key={row.page} className="flex justify-between gap-2">
+                <li key={row.page} className="flex justify-between gap-2 text-[var(--foreground)]">
                   <span className="truncate">{row.page}</span>
-                  <span className="text-[var(--gold)]">{row.activeUsers ?? 0}</span>
+                  <span className="font-semibold text-[var(--gold)]">{row.activeUsers ?? 0}</span>
                 </li>
               ))}
             </ul>

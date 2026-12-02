@@ -1,8 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import LiveAnalytics, { readLivePayload } from "./LiveAnalytics";
 import { TranslationProvider } from "../../context/TranslationContext";
+import { ThemeProvider } from "../../context/ThemeContext";
+import { SUPPORTED_LOCALES, ensureLocaleLoaded } from "../../utils/translations";
+import { ALL_COUNTRIES, mergeCountryTraffic, normalizeCountryCode } from "../utils/countries";
 
 const mockGet = vi.fn();
 
@@ -18,19 +21,25 @@ function ymd(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-function renderPage() {
-  return render(
+function renderPage(withTheme = false) {
+  const content = (
     <MemoryRouter>
       <TranslationProvider>
         <LiveAnalytics />
       </TranslationProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+  return render(withTheme ? <ThemeProvider>{content}</ThemeProvider> : content);
 }
 
 describe("Google Analytics admin page", () => {
+  beforeAll(async () => {
+    await Promise.all(SUPPORTED_LOCALES.map((loc) => ensureLocaleLoaded(loc)));
+  });
+
   beforeEach(() => {
     localStorage.setItem("locale", "fr");
+    localStorage.setItem("theme", "dark");
     mockGet.mockReset();
     mockGet.mockResolvedValue({
       data: {
@@ -40,6 +49,11 @@ describe("Google Analytics admin page", () => {
           pageviews: 9,
           topPages: [{ path: "/trees", views: 9 }],
           byLocale: [{ locale: "fr", views: 6 }, { locale: "en", views: 3 }],
+          byCountry: [
+            { countryCode: "TN", country: "Tunisia", visitors: 2, views: 5 },
+            { countryCode: "EG", country: "Egypt", visitors: 1, views: 2 },
+            { countryCode: "PS", country: "Palestine", visitors: 1, views: 2 },
+          ],
           recent: [],
           series: [{ t: "2026-11-27 10:00", views: 9 }],
           seriesGranularity: "hour",
@@ -66,6 +80,7 @@ describe("Google Analytics admin page", () => {
       expect(mockGet).toHaveBeenCalledWith(expect.stringContaining(`date=${today}`));
     });
     expect(String(mockGet.mock.calls[0][0])).toContain("range=day");
+    expect(String(mockGet.mock.calls[0][0])).not.toContain("country=");
     expect(screen.queryByText("Non défini")).not.toBeInTheDocument();
     expect(screen.queryByText("G-X750JBGTXR")).not.toBeInTheDocument();
     expect(screen.queryByText("566029672")).not.toBeInTheDocument();
@@ -117,6 +132,73 @@ describe("Google Analytics admin page", () => {
     });
   });
 
+  it("renders a separate country filter with all countries, Palestine instead of Israel, and filters analytics by country", async () => {
+    expect(ALL_COUNTRIES.length).toBeGreaterThanOrEqual(190);
+    expect(ALL_COUNTRIES.some((c) => c.code === "PS")).toBe(true);
+    expect(ALL_COUNTRIES.some((c) => c.code === "IL" || /israel/i.test(c.nameEn))).toBe(false);
+    expect(normalizeCountryCode("IL")).toBe("PS");
+    expect(normalizeCountryCode("Israel")).toBe("PS");
+
+    // Verify IL / Israel telemetry merges into Palestine
+    const merged = mergeCountryTraffic(
+      [{ countryCode: "PS", country: "Palestine", visitors: 3, views: 8 }],
+      [{ countryCode: "IL", country: "Israel", activeUsers: 2 }],
+      "fr",
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0].countryCode).toBe("PS");
+    expect(merged[0].country).toBe("Palestine");
+    expect(merged[0].gaActiveUsers).toBe(2);
+
+    renderPage(true);
+
+    const countrySection = screen.getByRole("region", { name: "Filtrer par pays" });
+    const calendarSection = screen.getByRole("region", { name: "Choisir une date" });
+    expect(calendarSection.contains(countrySection)).toBe(false);
+    expect(countrySection.contains(calendarSection)).toBe(false);
+
+    await waitFor(() => {
+      expect(within(countrySection).getByText("3 pays actifs")).toBeInTheDocument();
+    });
+
+    const select = within(countrySection).getByRole("combobox", { name: "Sélectionner un pays" });
+    const options = Array.from(select.querySelectorAll("option"));
+    expect(options.length).toBeGreaterThanOrEqual(190);
+    expect(options.some((opt) => opt.value === "PS")).toBe(true);
+    expect(options.some((opt) => opt.value === "IL" || /isra[eë]l/i.test(opt.textContent || ""))).toBe(false);
+
+    // Select Palestine and confirm backend request includes country=PS
+    fireEvent.change(select, { target: { value: "PS" } });
+    await waitFor(() => {
+      expect(mockGet.mock.calls.some((call) => String(call[0]).includes("country=PS"))).toBe(true);
+    });
+    expect(within(countrySection).getByText("Filtré par pays :")).toBeInTheDocument();
+
+    // Clear filter and confirm country param is omitted again
+    fireEvent.click(within(countrySection).getByRole("button", { name: "Afficher tous les pays" }));
+    await waitFor(() => {
+      const lastUrl = String(mockGet.mock.calls[mockGet.mock.calls.length - 1][0]);
+      expect(lastUrl).not.toContain("country=");
+    });
+
+    // No raw translation keys leak into DOM
+    expect(document.body.textContent).not.toMatch(/ga_country_|ga_countries_|ga_active_countries/);
+  });
+
+  it("translates country filter cleanly in Arabic RTL with Palestine label", async () => {
+    localStorage.setItem("locale", "ar");
+    localStorage.setItem("theme", "light");
+    renderPage(true);
+
+    await waitFor(() => {
+      expect(screen.getByRole("region", { name: "تصفية حسب البلد" })).toBeInTheDocument();
+    });
+    const region = screen.getByRole("region", { name: "تصفية حسب البلد" });
+    expect(region.getAttribute("dir")).toBe("rtl");
+    expect(within(region).getAllByText(/فلسطين/).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/ga_country_|ga_countries_|إسرائيل/);
+  });
+
   it("shows first-party GA active users instead of Not configured", async () => {
     mockGet.mockResolvedValue({
       data: {
@@ -126,6 +208,7 @@ describe("Google Analytics admin page", () => {
           pageviews: 11,
           topPages: [],
           byLocale: [],
+          byCountry: [],
           recent: [],
           series: [],
           source: "first_party",
@@ -154,7 +237,8 @@ describe("Google Analytics admin page", () => {
           pageviews: 565,
           topPages: [{ path: "/", views: 565 }],
           byLocale: [{ locale: "ar", views: 200 }],
-          recent: [{ path: "/", created_at: "2026-11-27T10:00:00.000Z" }],
+          byCountry: [{ countryCode: "EG", country: "Egypt", visitors: 80, views: 300 }],
+          recent: [{ path: "/", country_code: "EG", created_at: "2026-11-27T10:00:00.000Z" }],
           series: [{ t: "2026-11", views: 565 }],
           seriesGranularity: "month",
           source: "first_party",

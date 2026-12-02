@@ -8,6 +8,7 @@ export type AnalyticsQuery = {
   from?: string;
   to?: string;
   tzOffsetMinutes?: number;
+  country?: string;
   now?: Date;
 };
 

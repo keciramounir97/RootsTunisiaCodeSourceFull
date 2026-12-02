@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { AnalyticsService } from "./analytics.service";
+import { extractCountryFromHeaders, normalizeCountryCode } from "./analytics-country";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
@@ -15,12 +16,15 @@ export class AnalyticsController {
       req.ip ||
       req.socket?.remoteAddress ||
       "";
+    const headerCountry = extractCountryFromHeaders(req.headers);
     return this.analyticsService.collect({
       path: body?.path,
       title: body?.title,
       referrer: body?.referrer,
       locale: body?.locale,
       sessionId: body?.sessionId,
+      timeZone: body?.timeZone,
+      countryCode: headerCountry || body?.countryCode || undefined,
       userAgent: req.headers["user-agent"],
       ip,
     });
@@ -36,9 +40,11 @@ export class AnalyticsController {
     @Query("from") from?: string,
     @Query("to") to?: string,
     @Query("tzOffset") tzOffset?: string,
+    @Query("country") country?: string,
   ) {
     const parsedOffset = Number(tzOffset);
     const parsedMinutes = minutes !== undefined && minutes !== "" ? Number(minutes) : undefined;
+    const normalizedCountry = normalizeCountryCode(country) || undefined;
     const [live, ga] = await Promise.all([
       this.analyticsService.getLive({
         minutes: Number.isFinite(parsedMinutes) ? parsedMinutes : undefined,
@@ -47,8 +53,9 @@ export class AnalyticsController {
         from,
         to,
         tzOffsetMinutes: Number.isFinite(parsedOffset) ? parsedOffset : undefined,
+        country: normalizedCountry,
       }),
-      this.analyticsService.getGaRealtime(),
+      this.analyticsService.getGaRealtime(normalizedCountry),
     ]);
     return {
       live,
