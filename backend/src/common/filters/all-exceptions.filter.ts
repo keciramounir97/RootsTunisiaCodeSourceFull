@@ -49,10 +49,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
         // Production: avoid logging full stack to stdout (use structured logging in production)
         const isProduction = process.env.NODE_ENV === 'production';
-        this.logger.error(
-            `[${requestId}] HTTP ${status} - ${Array.isArray(errorMessage) ? errorMessage[0] : errorMessage}`,
-        );
-        if (!isProduction && exception instanceof Error) {
+        const logText = `[${requestId}] HTTP ${status} - ${Array.isArray(errorMessage) ? errorMessage[0] : errorMessage}`;
+        if (!(exception instanceof HttpException) && exception instanceof Error) {
+            this.logger.error(`[${requestId}] UNHANDLED ${exception.constructor?.name || 'Error'}: ${exception.message}`, isProduction ? undefined : exception.stack);
+        } else if (status >= 500) {
+            this.logger.error(logText);
+        } else if (status !== HttpStatus.NOT_FOUND && process.env.LOG_HTTP_4XX === 'true') {
+            this.logger.warn(logText);
+        } else if (status === HttpStatus.NOT_FOUND && process.env.LOG_HTTP_404 === 'true') {
+            this.logger.warn(logText);
+        }
+        if (!isProduction && exception instanceof Error && status >= 500) {
             this.logger.debug(exception.stack);
         }
 

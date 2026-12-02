@@ -1251,9 +1251,21 @@ async function bootstrap() {
 
         app.use(cors(corsOptions));
 
-        // Serve /robots.txt on the API host cleanly so bots do not trigger 404 log noise
+        // Serve /robots.txt & /favicon.ico cleanly, and silently reject scanner probes (/.git, /.env, wp-*)
         app.use('/robots.txt', (_req: any, res: any) => {
             res.status(200).type('text/plain; charset=utf-8').send('User-agent: *\nDisallow: /admin\n');
+        });
+        app.use('/favicon.ico', (_req: any, res: any) => {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+            res.status(204).end();
+        });
+        app.use((req: any, res: any, next: () => void) => {
+            const p = String(req.path || req.url || '');
+            if (/^\/(?:\.git(?:\/|$)|\.env(?:\.|$)|\.svn(?:\/|$)|\.hg(?:\/|$)|\.ds_store$|wp-login\.php$|wp-admin(?:\/|$)|xmlrpc\.php$|phpmyadmin(?:\/|$))/i.test(p)) {
+                res.status(404).end();
+                return;
+            }
+            next();
         });
 
         // Static file serving for uploads
@@ -1352,13 +1364,7 @@ async function bootstrap() {
             next();
         });
 
-        // Serve /robots.txt on the API host cleanly so bots do not trigger 404 log noise
-        app.use('/robots.txt', (_req: any, res: any) => {
-            res.status(200).type('text/plain; charset=utf-8').send('User-agent: *\nDisallow: /admin\n');
-        });
-
-        // Static file serving for uploads & public assets with maxAge caching
-        app.useStaticAssets(path.join(process.cwd(), 'uploads'), { prefix: '/uploads/', maxAge: '7d' });
+        // Static file serving for public assets with maxAge caching
         app.useStaticAssets(path.join(process.cwd(), 'public'), { prefix: '/public/', maxAge: '7d' });
 
         // Compression
@@ -1367,9 +1373,9 @@ async function bootstrap() {
         // API Prefix
         app.setGlobalPrefix('api');
 
-        // HTTP Cache-Control header middleware for public read endpoints
+        // HTTP Cache-Control header middleware for public unauthenticated read endpoints
         app.use((req: any, res: any, next: () => void) => {
-            if (req.method === 'GET') {
+            if (req.method === 'GET' && !req.headers?.authorization) {
                 const url = req.path || req.url || '';
                 if (
                     url.startsWith('/api/gallery') ||
@@ -1377,7 +1383,9 @@ async function bootstrap() {
                     url.startsWith('/api/documents') ||
                     url.startsWith('/api/audios') ||
                     url.startsWith('/api/articles') ||
-                    url.startsWith('/api/trees')
+                    url.startsWith('/api/trees') ||
+                    url.startsWith('/api/periods') ||
+                    url.startsWith('/api/site-content')
                 ) {
                     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
                 }

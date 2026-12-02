@@ -28,7 +28,7 @@
           var first = location.pathname.split("/").filter(Boolean)[0];
           var q = new URLSearchParams(location.search).get("lang");
           var loc = locales.indexOf(first) !== -1 && first !== def ? first
-            : (locales.indexOf(q) !== -1 ? q : (localStorage.getItem("locale") || localStorage.getItem("rootsegypt_language") || def));
+            : (locales.indexOf(q) !== -1 ? q : (localStorage.getItem("locale") || localStorage.getItem("rootstunisia_language") || def));
           if (locales.indexOf(loc) === -1) loc = def;
           document.documentElement.lang = loc;
           document.documentElement.dir = rtl.indexOf(loc) !== -1 ? "rtl" : "ltr";

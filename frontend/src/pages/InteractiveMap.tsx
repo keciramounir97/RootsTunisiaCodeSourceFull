@@ -684,7 +684,14 @@ export default function InteractiveMap() {
                       : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                   }`}
                 >
-                  {t(layer.labelKey, layer.label)}
+                  {t(
+                    layer.labelKey,
+                    layer.id === "osm"
+                      ? "Standard"
+                      : layer.id === "humanitarian"
+                      ? "Humanitaire"
+                      : "Topographique"
+                  )}
                 </button>
               );
             })}

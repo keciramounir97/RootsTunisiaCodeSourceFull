@@ -4,7 +4,6 @@ import {
   SUPPORTED_LOCALES,
   ensureLocaleLoaded,
   isRtlLocale,
-  prefetchDefaultLocale,
   tForLocale,
 } from "../utils/translations";
 
@@ -59,11 +58,28 @@ export function TranslationProvider({ children }: { children: ReactNode }) {
   const dir: "rtl" | "ltr" = isRtl ? "rtl" : "ltr";
 
   useEffect(() => {
-    prefetchDefaultLocale();
-  }, []);
-
-  useEffect(() => {
     let alive = true;
+    // Default locale (fr.json) is bundled synchronously; defer heavy helper enrichment until idle so FCP/LCP stay fast.
+    if (locale === DEFAULT_LOCALE) {
+      const run = () => {
+        ensureLocaleLoaded(DEFAULT_LOCALE).then(() => {
+          if (alive) setDictVersion((v) => v + 1);
+        });
+      };
+      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+        const idleId = (window as any).requestIdleCallback(run, { timeout: 2000 });
+        return () => {
+          alive = false;
+          (window as any).cancelIdleCallback?.(idleId);
+        };
+      }
+      const timerId = globalThis.setTimeout(run, 1200);
+      return () => {
+        alive = false;
+        globalThis.clearTimeout(timerId);
+      };
+    }
+
     ensureLocaleLoaded(locale).then(() => {
       if (alive) setDictVersion((v) => v + 1);
     });

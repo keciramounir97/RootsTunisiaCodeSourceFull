@@ -242,7 +242,7 @@ export default function AdminAudios() {
           title: form.title,
           description: form.description,
           category: form.category || "Oral History",
-          governorate: form.governorate || "Tunisia",
+          governorate: "Tunisia",
           duration: 320,
         });
         notify(t("legacy.audio_created", "Audio uploaded."));

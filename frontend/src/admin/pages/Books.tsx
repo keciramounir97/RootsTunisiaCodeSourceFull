@@ -438,8 +438,8 @@ export default function Books() {
         category: form.category || "Historical Chronicles",
         description: form.description,
         pages: 180,
-        century: form.century || "19th Century",
-        archiveReference: form.archiveReference || "National Archives",
+        century: "19th Century",
+        archiveReference: form.archiveSource || form.documentCode || "National Archives",
       });
 
       setShowAdd(false);

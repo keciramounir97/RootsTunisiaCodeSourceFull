@@ -237,13 +237,13 @@ export default function Library() {
 
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {collections.map((c) => (
-            <article key={c.title} className="surface-card flex flex-col p-7 transition-transform hover:-translate-y-1">
+            <article key={c.id} className="surface-card flex flex-col p-7 transition-transform hover:-translate-y-1">
               <BookOpen className="h-5 w-5 text-[var(--gold)]" />
               <h3 className="mt-4 font-display text-xl text-[var(--foreground)]">{t(c.titleKey, c.titleFallback)}</h3>
               <p className="mt-3 flex-1 text-sm leading-relaxed text-[var(--muted-foreground)]">{t(c.bodyKey, c.bodyFallback)}</p>
               <div className="mt-6 pt-4 border-t border-[var(--gold)]/20 flex items-center justify-between">
                 <p className="text-[0.68rem] font-bold uppercase tracking-[0.2em] text-[var(--primary)]">
-                  {c.count}
+                  {t(c.countKey, c.countFallback)}
                 </p>
                 <Link to="/sources" className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--gold)] hover:underline">
                   {t("view_guide", "View guide →")}

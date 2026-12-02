@@ -229,7 +229,7 @@ export default function GalleryImages() {
                 if (batch[k]) {
                   return {
                     ...item,
-                    likes: batch[k].count,
+                    likes: batch[k].likes,
                     isLiked: batch[k].isLiked ?? item.isLiked,
                   };
                 }

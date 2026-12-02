@@ -110,10 +110,10 @@ export default defineConfig({
     modulePreload: {
       polyfill: true,
       resolveDependencies(filename, deps) {
-        // Avoid preloading map/pdf/motion vendors on every page navigation.
+        // Avoid preloading heavy optional vendors & modal chunks on every page navigation.
         return deps.filter(
           (dep) =>
-            !/leaflet|d3-vendor|pdf-vendor|motion-vendor|locale-(?!fr)/.test(dep)
+            !/leaflet|d3-vendor|pdf-vendor|motion-vendor|aos-vendor|i18n-helpers|FamilyCardModal|TreesBuilder|ArticleModal|locale-(?!fr)/.test(dep)
         );
       },
     },

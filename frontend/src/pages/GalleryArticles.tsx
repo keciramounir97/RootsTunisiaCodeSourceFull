@@ -311,7 +311,7 @@ export default function GalleryArticles() {
 
   const toggleLike = async (id: number | string) => {
     const key = `gallery_article_${id}`;
-    const result = toggleSocialLike(key, 0);
+    const result = await toggleSocialLike(key, 0);
 
     setPosts((prev) =>
       prev.map((p) => {

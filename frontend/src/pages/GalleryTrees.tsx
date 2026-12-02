@@ -1,5 +1,5 @@
 import { getTreeMetrics, useTreeMetricsVersion } from "../utils/treeMetrics";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import AOS from "aos";
 import "aos/dist/aos.css";
 import {
@@ -20,8 +20,8 @@ import { useTranslation } from "../context/TranslationContext";
 import { useSiteContent } from "../hooks/useSiteContent";
 import RootsPageShell from "../components/RootsPageShell";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import FamilyCardModal from "../components/FamilyCardModal";
-import GalleryCommentsModal from "../components/GalleryCommentsModal";
+const FamilyCardModal = lazy(() => import("../components/FamilyCardModal"));
+const GalleryCommentsModal = lazy(() => import("../components/GalleryCommentsModal"));
 import { useAuth } from "../admin/components/AuthContext";
 import {
   getSocialLikes,
@@ -395,23 +395,27 @@ export default function GalleryTrees() {
 
       {/* 3D Family Card Inspector Modal */}
       {activeTree && (
-        <FamilyCardModal
-          tree={activeTree}
-          onClose={() => setActiveTree(null)}
-        />
+        <Suspense fallback={null}>
+          <FamilyCardModal
+            tree={activeTree}
+            onClose={() => setActiveTree(null)}
+          />
+        </Suspense>
       )}
 
       {commentTarget && (
-        <GalleryCommentsModal
-          isOpen={Boolean(commentTarget)}
-          onClose={() => setCommentTarget(null)}
-          mediaKey={commentTarget.mediaKey}
-          itemTitle={commentTarget.title}
-          itemSubtitle={commentTarget.subtitle}
-          defaultLikes={commentTarget.likes}
-          entityType="tree"
-          entityId={commentTarget.entityId}
-        />
+        <Suspense fallback={null}>
+          <GalleryCommentsModal
+            isOpen={Boolean(commentTarget)}
+            onClose={() => setCommentTarget(null)}
+            mediaKey={commentTarget.mediaKey}
+            itemTitle={commentTarget.title}
+            itemSubtitle={commentTarget.subtitle}
+            defaultLikes={commentTarget.likes}
+            entityType="tree"
+            entityId={commentTarget.entityId}
+          />
+        </Suspense>
       )}
     </RootsPageShell>
   );

@@ -158,13 +158,21 @@ export function localizeEraDetailsForLocale(
         name: cleanLoc === "ar" && div.arabicName ? div.arabicName : div.name,
       };
     }
+    const normalizedTribes: string[] | undefined = Array.isArray(tr.historicalTribes)
+      ? tr.historicalTribes
+      : typeof tr.historicalTribes === "string"
+      ? tr.historicalTribes
+          .split(/[,،;]/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : div.historicalTribes;
     return {
       ...div,
       name: tr.name,
       seat: tr.seat ?? div.seat,
       chefLieu: tr.chefLieu ?? div.chefLieu,
       description: tr.description,
-      historicalTribes: tr.historicalTribes ?? div.historicalTribes,
+      historicalTribes: normalizedTribes,
       archivalNotes: tr.archivalNotes ?? div.archivalNotes,
     };
   });

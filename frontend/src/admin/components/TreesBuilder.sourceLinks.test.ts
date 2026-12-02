@@ -21,7 +21,7 @@ describe("Person source links", () => {
   });
 
   it("shows the titled label for Title | url source links", () => {
-    const links = extractPersonLinks({
+    const links: any[] = extractPersonLinks({
       sourceLinks: [
         "Family Portrait | /uploads/gallery/gallery-8fd5b6d9dd233c8d906512ed0df5e73f.jpg",
         "Marriage Deed | /uploads/documents/doc-abc.pdf",
@@ -100,7 +100,7 @@ describe("Person source links", () => {
   });
 
   it("applyMediaTitlesToLinks replaces hashed filenames with catalog titles", () => {
-    const links = extractPersonLinks({
+    const links: any[] = extractPersonLinks({
       sourceLinks: ["/uploads/gallery/gallery-8fd5b6d9dd233c8d906512ed0df5e73f.jpg"],
       sourceLinksManaged: true,
     });

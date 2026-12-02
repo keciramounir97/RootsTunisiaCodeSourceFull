@@ -1,5 +1,5 @@
 
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request, UseInterceptors, UploadedFile, ForbiddenException, NotFoundException, ParseIntPipe, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator, Res, Header } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request, UseInterceptors, UploadedFile, ForbiddenException, NotFoundException, ParseIntPipe, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator, Res } from '@nestjs/common';
 import { GalleryService } from './gallery.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -21,9 +21,8 @@ export class GalleryController {
         return this.galleryService.listPublic();
     }
 
-    /** Durable image stream (disk first, then DB blob) with immutable caching. */
+    /** Durable image stream (DB blob first, then disk) with immutable caching only on hits. */
     @Get('gallery/:id/image')
-    @Header('Cache-Control', 'public, max-age=31536000, immutable')
     async streamPublicImage(@Param('id', ParseIntPipe) id: number, @Res() res: Response) {
         const item = await this.galleryService.findOne(id);
         if (!item) {
@@ -39,16 +38,37 @@ export class GalleryController {
             'gallery-image',
         );
         if (stored) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
             return res.type(stored.mimeType).send(stored.data);
         }
 
-        const filePath = resolveExistingStoredFilePath(item.image_path) || resolveStoredFilePath(item.image_path);
+        const rawPath = String(item.image_path || '').trim();
+        if (/^https?:\/\//i.test(rawPath)) {
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+            return res.redirect(302, rawPath);
+        }
+
+        const filePath =
+            resolveExistingStoredFilePath(rawPath) ||
+            (rawPath && !rawPath.includes('/uploads/') && !rawPath.startsWith('uploads/')
+                ? resolveExistingStoredFilePath(`/uploads/gallery/${rawPath.replace(/^\/+/, '')}`)
+                : null) ||
+            resolveStoredFilePath(rawPath);
         if (filePath && fs.existsSync(filePath)) {
-            const mime = path.extname(filePath).toLowerCase() === '.png' ? 'image/png' : 'image/jpeg';
+            const ext = path.extname(filePath).toLowerCase();
+            const mime =
+                ext === '.png' ? 'image/png' :
+                ext === '.webp' ? 'image/webp' :
+                ext === '.gif' ? 'image/gif' :
+                ext === '.svg' ? 'image/svg+xml' :
+                ext === '.avif' ? 'image/avif' :
+                'image/jpeg';
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
             res.type(mime);
             return fs.createReadStream(filePath).pipe(res);
         }
 
+        res.setHeader('Cache-Control', 'no-cache');
         throw new NotFoundException('Image not found');
     }
 

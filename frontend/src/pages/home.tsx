@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   History,
@@ -52,8 +52,8 @@ import { useSiteContent } from "../hooks/useSiteContent";
 import SiteCustomBlocks from "../components/cms/SiteCustomBlocks";
 import { getApiRoot } from "../api/helpers";
 import { getTreeMetrics, useTreeMetricsVersion } from "../utils/treeMetrics";
-import FamilyCardModal from "../components/FamilyCardModal";
-import ArticleModal from "../components/ArticleModal";
+const FamilyCardModal = lazy(() => import("../components/FamilyCardModal"));
+const ArticleModal = lazy(() => import("../components/ArticleModal"));
 import ResilientMediaImage from "../components/ResilientMediaImage";
 import { useAuth } from "../admin/components/AuthContext";
 import {
@@ -1602,19 +1602,23 @@ export default function Home() {
 
       {/* 3D Family Card Inspector Modal for Trees */}
       {activeTree && (
-        <FamilyCardModal
-          tree={activeTree}
-          onClose={() => setActiveTree(null)}
-        />
+        <Suspense fallback={null}>
+          <FamilyCardModal
+            tree={activeTree}
+            onClose={() => setActiveTree(null)}
+          />
+        </Suspense>
       )}
 
       {/* Article Reader Modal */}
       {selectedArticle && (
-        <ArticleModal
-          article={selectedArticle}
-          onClose={() => setSelectedArticle(null)}
-          onLike={() => toggleArticleLike(selectedArticle.id)}
-        />
+        <Suspense fallback={null}>
+          <ArticleModal
+            article={selectedArticle}
+            onClose={() => setSelectedArticle(null)}
+            onLike={() => toggleArticleLike(selectedArticle.id)}
+          />
+        </Suspense>
       )}
 
       <SiteCustomBlocks pageId="home" />

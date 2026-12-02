@@ -303,7 +303,7 @@ export default function SiteImagePlaceholders() {
 
   return (
     <div className="space-y-6 p-4 sm:p-6 text-start">
-      {toast.message ? <Toast message={toast.message} type={toast.tone} /> : null}
+      {toast.message ? <Toast message={toast.message} tone={toast.tone} /> : null}
 
       {/* Top Header */}
       <header className="surface-card frame-gold flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between p-6 rounded-2xl bg-[var(--card)]/95 shadow-md">

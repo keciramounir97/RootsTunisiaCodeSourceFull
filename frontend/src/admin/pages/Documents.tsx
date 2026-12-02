@@ -248,11 +248,11 @@ export default function AdminDocuments() {
         recordAdminUpload("documents", {
           id: `document-upload-${Date.now()}`,
           title: form.title,
-          summary: form.summary || form.description,
-          type: form.type || "Historical Deed",
-          governorate: form.governorate || "Tunisia",
-          dateStr: form.date || "19th Century",
-          archiveFonds: form.archiveFonds || "Archives Nationales de Tunisie",
+          summary: form.description,
+          type: form.category || "Historical Deed",
+          governorate: "Tunisia",
+          dateStr: "19th Century",
+          archiveFonds: form.archiveSource || form.documentCode || "Archives Nationales de Tunisie",
         });
         notify(t("legacy.document_created", "Document uploaded."));
       }

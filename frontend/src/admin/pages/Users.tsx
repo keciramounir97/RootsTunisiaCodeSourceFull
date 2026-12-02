@@ -557,9 +557,9 @@ export default function UsersPage() {
   };
 
   
-  const [tiers, setTiers] = useState([]);
-  const [upgradeTarget, setUpgradeTarget] = useState(null);
-  const [upgradeTierId, setUpgradeTierId] = useState("");
+  const [tiers, setTiers] = useState<any[]>([]);
+  const [upgradeTarget, setUpgradeTarget] = useState<any>(null);
+  const [upgradeTierId, setUpgradeTierId] = useState<number | "">("");
 
   useEffect(() => {
     (async () => {
@@ -928,8 +928,6 @@ export default function UsersPage() {
                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                       active
                         ? "bg-white/20 text-white"
-                        : tab.id === "pending" && tab.count > 0
-                        ? "bg-amber-500/20 text-amber-600 dark:text-amber-400"
                         : "bg-black/5 dark:bg-white/10"
                     }`}
                   >
