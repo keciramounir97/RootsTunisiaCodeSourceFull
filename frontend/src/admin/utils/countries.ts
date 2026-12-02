@@ -2,6 +2,7 @@
  * Complete world country catalog (ISO 3166-1 alpha-2) for Analytics filtering.
  * Includes Palestine (PS) and strictly excludes Israel (IL); any incoming IL/Israel
  * value from external telemetry is normalized into PS / Palestine.
+ * Supports Maghreb regional filtering (TN, DZ, MA, LY, MR).
  */
 
 export interface CountryOption {
@@ -16,6 +17,19 @@ export interface MergedCountryTraffic {
   views: number;
   gaActiveUsers: number;
 }
+
+export interface RankedCountryOption {
+  code: string;
+  nameEn: string;
+  label: string;
+  visitors: number;
+  views: number;
+}
+
+export const MAGHREB_COUNTRY_CODES = ["TN", "DZ", "MA", "LY", "MR"] as const;
+export const MAGHREB_FILTER_CODE = "MAGHREB";
+
+const MAGHREB_SET = new Set<string>(MAGHREB_COUNTRY_CODES);
 
 const RAW_COUNTRY_MAP: Record<string, string> = {
   AF: "Afghanistan", AL: "Albania", DZ: "Algeria", AD: "Andorra", AO: "Angola",
@@ -87,11 +101,12 @@ const ALIASES: Record<string, string> = {
   uae: "AE",
   tunisie: "TN",
   egypte: "EG",
-  "égypte": "EG",
-  "algérie": "DZ",
+  égypte: "EG",
+  algérie: "DZ",
   algerie: "DZ",
   maroc: "MA",
   libye: "LY",
+  mauritanie: "MR",
 };
 for (const [k, v] of Object.entries(ALIASES)) {
   NAME_LOOKUP.set(k, v);
@@ -124,6 +139,11 @@ function getRegionDisplayNames(locale: string): Intl.DisplayNames | null {
   }
   displayNamesCache.set(cleanLocale, null);
   return null;
+}
+
+export function isMaghrebCountry(code?: string | null): boolean {
+  const norm = normalizeCountryCode(code);
+  return Boolean(norm && MAGHREB_SET.has(norm));
 }
 
 export function normalizeCountryCode(raw?: string | null): string | null {
@@ -169,21 +189,9 @@ export function getCountryDisplayName(
   return clean || "—";
 }
 
-export function countryFlag(code?: string | null): string {
-  const normalized = normalizeCountryCode(code);
-  if (!normalized || normalized.length !== 2) return "🌐";
-  const a = normalized.charCodeAt(0) - 65 + 0x1f1e6;
-  const b = normalized.charCodeAt(1) - 65 + 0x1f1e6;
-  try {
-    return String.fromCodePoint(a, b);
-  } catch {
-    return "🌐";
-  }
-}
-
 export function mergeCountryTraffic(
   firstParty: Array<{ countryCode?: string; country?: string; visitors?: number; views?: number }> = [],
-  gaRealtime: Array<{ countryCode?: string; country?: string; activeUsers?: number }> = [],
+  gaRealtime: Array<{ countryCode?: string; country?: string; activeUsers?: number; views?: number }> = [],
   locale = "en",
 ): MergedCountryTraffic[] {
   const byCode = new Map<string, MergedCountryTraffic>();
@@ -212,16 +220,18 @@ export function mergeCountryTraffic(
     const code = normalizeCountryCode(row.countryCode) || normalizeCountryCode(row.country);
     if (!code) continue;
     const active = Math.max(0, Number(row.activeUsers ?? 0));
+    const gaViews = Math.max(0, Number(row.views ?? 0));
     const existing = byCode.get(code);
     if (existing) {
       existing.gaActiveUsers += active;
-      if (existing.visitors === 0) existing.visitors = active;
+      existing.visitors = Math.max(existing.visitors, existing.gaActiveUsers);
+      existing.views = Math.max(existing.views, gaViews);
     } else {
       byCode.set(code, {
         countryCode: code,
         country: getCountryDisplayName(code, locale, row.country),
         visitors: active,
-        views: 0,
+        views: gaViews,
         gaActiveUsers: active,
       });
     }
@@ -234,4 +244,58 @@ export function mergeCountryTraffic(
       b.views - a.views ||
       a.country.localeCompare(b.country, locale),
   );
+}
+
+/**
+ * Rank ALL countries strictly by visitor count descending (highest -> least > 0),
+ * followed by all 0-visitor countries sorted alphabetically in the active locale.
+ */
+export function buildRankedCountryOptions(
+  activeCountries: MergedCountryTraffic[],
+  locale = "en",
+): {
+  activeOptions: RankedCountryOption[];
+  zeroOptions: RankedCountryOption[];
+  allOrdered: RankedCountryOption[];
+} {
+  const trafficByCode = new Map<string, MergedCountryTraffic>();
+  for (const row of activeCountries || []) {
+    const code = normalizeCountryCode(row.countryCode);
+    if (code) trafficByCode.set(code, row);
+  }
+
+  const activeOptions: RankedCountryOption[] = [];
+  const zeroOptions: RankedCountryOption[] = [];
+
+  for (const c of ALL_COUNTRIES) {
+    const stats = trafficByCode.get(c.code);
+    const visitors = stats ? Math.max(0, stats.visitors) : 0;
+    const views = stats ? Math.max(0, stats.views) : 0;
+    const item: RankedCountryOption = {
+      code: c.code,
+      nameEn: c.nameEn,
+      label: getCountryDisplayName(c.code, locale, c.nameEn),
+      visitors,
+      views,
+    };
+    if (visitors > 0) {
+      activeOptions.push(item);
+    } else {
+      zeroOptions.push(item);
+    }
+  }
+
+  activeOptions.sort(
+    (a, b) =>
+      b.visitors - a.visitors ||
+      b.views - a.views ||
+      a.label.localeCompare(b.label, locale),
+  );
+  zeroOptions.sort((a, b) => a.label.localeCompare(b.label, locale));
+
+  return {
+    activeOptions,
+    zeroOptions,
+    allOrdered: [...activeOptions, ...zeroOptions],
+  };
 }

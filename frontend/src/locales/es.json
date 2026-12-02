@@ -6678,5 +6678,10 @@
   "legacy.legacy.reject": "Rechazar",
   "legacy.legacy.requested": "Solicitado",
   "legacy.legacy.send": "Enviar",
-  "legacy.legacy.unknown_user": "Usuario desconocido"
+  "legacy.legacy.unknown_user": "Usuario desconocido",
+  "ga_maghreb_quick_filter": "Filtro rápido — Países del Magreb",
+  "ga_region_maghreb": "Magreb (5 países)",
+  "ga_countries_zero_visitors": "0 visitantes",
+  "ga_unattributed_visitors": "{n} visitantes anteriores sin datos de país",
+  "ga_no_country_match": "Ningún país coincide"
 }

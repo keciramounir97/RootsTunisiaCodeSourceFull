@@ -6593,5 +6593,10 @@
   "legacy.legacy.person_card": "Person card",
   "legacy.legacy.send": "Send",
   "legacy.legacy.unknown_user": "Unknown user",
-  "legacy.legacy.write_reflection": "Write a comment or memory…"
+  "legacy.legacy.write_reflection": "Write a comment or memory…",
+  "ga_maghreb_quick_filter": "Quick filter — Maghreb countries",
+  "ga_region_maghreb": "Maghreb (All 5)",
+  "ga_countries_zero_visitors": "0 visitors",
+  "ga_unattributed_visitors": "{n} earlier visitors without country data",
+  "ga_no_country_match": "No matching country"
 }

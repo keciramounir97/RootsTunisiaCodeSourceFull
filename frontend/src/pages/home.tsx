@@ -61,7 +61,6 @@ import {
   normalizeArticle,
   type NormalizedArticle,
 } from "../utils/articleNormalize";
-import { REAL_AUTHENTIC_ARTICLES } from "../data/realArticles";
 import {
   getSocialLikes,
   toggleSocialLike,
@@ -345,7 +344,7 @@ export default function Home() {
   // Live real data states (ALL items, no slice truncation)
   const [trees, setTrees] = useState<any[]>(fallbackRealTrees);
   const [galleryImages, setGalleryImages] = useState<any[]>(fallbackCuratedImages);
-  const [articles, setArticles] = useState<NormalizedArticle[]>(REAL_AUTHENTIC_ARTICLES);
+  const [articles, setArticles] = useState<NormalizedArticle[]>([]);
 
   // Infinite Marquee Pause States & Scroll Refs
   const [treesPaused, setTreesPaused] = useState(false);
@@ -612,17 +611,19 @@ export default function Home() {
     })();
   }, []);
 
-  // Fetch ALL real Articles from /articles API + tracked uploads + REAL_AUTHENTIC_ARTICLES
+  // Fetch ALL real Articles from /articles API + tracked uploads + lazy fallback authentic articles
   useEffect(() => {
     (async () => {
       try {
-        let apiItems: any[] = [];
-        try {
-          const { data } = await api.get("/articles");
-          apiItems = extractArticleList(data);
-        } catch {
-          // ignore
-        }
+        const [apiRes, fallbackMod] = await Promise.allSettled([
+          api.get("/articles"),
+          import("../data/realArticles"),
+        ]);
+
+        const apiItems: any[] =
+          apiRes.status === "fulfilled" ? extractArticleList(apiRes.value.data) : [];
+        const authenticArticles: NormalizedArticle[] =
+          fallbackMod.status === "fulfilled" ? fallbackMod.value.REAL_AUTHENTIC_ARTICLES : [];
 
         const normalizedApi = apiItems.map((item) => {
           const norm = normalizeArticle(item, apiRoot, t("member", "Membre"), "");
@@ -644,7 +645,7 @@ export default function Home() {
           };
         });
 
-        const authenticWithLikes = REAL_AUTHENTIC_ARTICLES.map((art) => {
+        const authenticWithLikes = authenticArticles.map((art) => {
           const social = getSocialLikes(`gallery_article_${art.id}`, art.likes || 0);
           return {
             ...art,
@@ -726,8 +727,8 @@ export default function Home() {
   }, [galleryImages, brokenGalleryIds]);
 
   const duplicatedArticles = useMemo(() => {
-    const base = articles.length > 0 ? articles : REAL_AUTHENTIC_ARTICLES;
-    const wideBase = base.length < 5 ? [...base, ...base] : base;
+    if (articles.length === 0) return [];
+    const wideBase = articles.length < 5 ? [...articles, ...articles] : articles;
     return [...wideBase, ...wideBase];
   }, [articles]);
 

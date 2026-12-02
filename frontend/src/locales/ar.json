@@ -6666,5 +6666,10 @@
   "legacy.legacy.no_comments_yet": "لا توجد تعليقات بعد. شارك ذكرياتك أو معلوماتك عن هذا العنصر!",
   "legacy.legacy.role_distribution_desc": "اختيار مستخدم وتعيين دور إداري واختيار الصفحات التونسح له بالوصول إليها.",
   "legacy.legacy.send": "إرسال",
-  "legacy.legacy.write_reflection": "اكتب تعليقاً أو ذكرى..."
+  "legacy.legacy.write_reflection": "اكتب تعليقاً أو ذكرى...",
+  "ga_maghreb_quick_filter": "تصفية سريعة — دول المغرب العربي",
+  "ga_region_maghreb": "المغرب العربي (5 دول)",
+  "ga_countries_zero_visitors": "دون زوار (0)",
+  "ga_unattributed_visitors": "{n} زائر سابق دون بيانات بلد",
+  "ga_no_country_match": "لا يوجد بلد مطابق"
 }

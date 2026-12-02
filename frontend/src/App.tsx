@@ -1,5 +1,5 @@
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
-import { Suspense, useEffect, memo, lazy } from "react";
+import { Suspense, useEffect, useState, memo, lazy } from "react";
 import { useSiteImages } from "./hooks/useSiteImages";
 
 // ===== EAGERLY LOADED (Critical Path) =====
@@ -8,7 +8,6 @@ import Footer from "./components/Footer";
 import WhatsAppButton from "./components/WhatsAppButton";
 import { useTranslation } from "./context/TranslationContext";
 import ProtectedRoute from "./admin/components/protectedRoute";
-import Home from "./pages/home";
 import SeoHead from "./seo/SeoHead";
 import { splitLocaleFromPath } from "./seo/localeRouting";
 // Auth pages are eager so /login never hangs on a lazy chunk cycle with the main bundle.
@@ -17,6 +16,7 @@ import Signup from "./pages/signup";
 import ResetPassword from "./pages/resetpassword";
 
 // ===== LAZY LOADED ROUTE COMPONENTS =====
+const Home = lazy(() => import("./pages/home"));
 const GalleryPage = lazy(() => import("./pages/Gallery"));
 const Periods = lazy(() => import("./pages/periods"));
 const SourcesAndArchives = lazy(() => import("./pages/SourcesAndArchives"));
@@ -155,8 +155,21 @@ function AppWithRouter() {
   const isAdminRoute = path.startsWith("/admin");
   const showWhatsApp = !isAdminRoute && WHATSAPP_PAGES.includes(path);
   const { backgroundImage } = useSiteImages();
+  const [bgReady, setBgReady] = useState(false);
 
   useEffect(() => {
+    const enable = () => setBgReady(true);
+    const win = typeof window !== "undefined" ? (window as any) : null;
+    if (win && typeof win.requestIdleCallback === "function") {
+      const id = win.requestIdleCallback(enable, { timeout: 600 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = globalThis.setTimeout(enable, 400);
+    return () => globalThis.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (isAdminRoute) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void Promise.all([import("aos"), import("aos/dist/aos.css")]).then(([aosMod]) => {
@@ -173,7 +186,7 @@ function AppWithRouter() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [isAdminRoute]);
 
   return (
     <div className="min-h-screen relative bg-[var(--background)] transition-colors duration-300">
@@ -189,7 +202,7 @@ function AppWithRouter() {
       {/* Historic Tunisian Landmark Background with soft opacity across all pages, sections, navbar & admin */}
       <div
         className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-[0.06] dark:opacity-[0.08]"
-        style={{ backgroundImage: `url(${backgroundImage})` }}
+        style={bgReady && backgroundImage ? { backgroundImage: `url(${backgroundImage})` } : undefined}
       />
       <div className="relative z-10">
         {!isAdminRoute && <Navbar />}

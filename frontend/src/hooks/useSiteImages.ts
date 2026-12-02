@@ -76,27 +76,52 @@ export const resolveSiteImageUrl = (value?: string | null) => {
   return raw;
 };
 
+let cachedSiteImages: { data: SiteImageSettings; expiresAt: number } | null = null;
+let siteImagesInFlight: Promise<SiteImageSettings> | null = null;
+
+async function fetchSiteImagesShared(force = false): Promise<SiteImageSettings> {
+  const now = Date.now();
+  if (!force && cachedSiteImages && cachedSiteImages.expiresAt > now) {
+    return cachedSiteImages.data;
+  }
+  if (!force && siteImagesInFlight) {
+    return siteImagesInFlight;
+  }
+  const req = api
+    .get("/site-images")
+    .then(({ data }) => {
+      const parsed = unwrapSiteImages(data);
+      cachedSiteImages = { data: parsed, expiresAt: Date.now() + 60_000 };
+      return parsed;
+    })
+    .catch(() => cachedSiteImages?.data || DEFAULT_SITE_IMAGES)
+    .finally(() => {
+      if (siteImagesInFlight === req) siteImagesInFlight = null;
+    });
+  siteImagesInFlight = req;
+  return req;
+}
+
 export function useSiteImages() {
-  const [settings, setSettings] =
-    useState<SiteImageSettings>(DEFAULT_SITE_IMAGES);
-  const [loading, setLoading] = useState(true);
+  const [settings, setSettings] = useState<SiteImageSettings>(
+    () => cachedSiteImages?.data || DEFAULT_SITE_IMAGES,
+  );
+  const [loading, setLoading] = useState(!cachedSiteImages);
   const [heroSlideIndex, setHeroSlideIndex] = useState(0);
   const [backgroundSlideIndex, setBackgroundSlideIndex] = useState(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (force = true) => {
     try {
       setLoading(true);
-      const { data } = await api.get("/site-images");
-      setSettings(unwrapSiteImages(data));
-    } catch {
-      setSettings(DEFAULT_SITE_IMAGES);
+      const next = await fetchSiteImagesShared(force);
+      setSettings(next);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void refresh();
+    void refresh(false);
   }, [refresh]);
 
   const heroSlides = useMemo(() => {

@@ -71,6 +71,22 @@ export function getOrCreateSessionId(): string {
   }
 }
 
+export function getOrCreateVisitorId(): string {
+  const key = "roots_analytics_vid";
+  try {
+    const existing = localStorage.getItem(key);
+    if (existing) return existing;
+    const id =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `v_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(key, id);
+    return id;
+  } catch {
+    return getOrCreateSessionId();
+  }
+}
+
 function resolveApiRoot(): string {
   if (typeof window === "undefined") {
     return String(import.meta.env.VITE_API_URL || "https://server.rootstunisia.com").replace(/\/+$/, "").replace(/\/api$/i, "");
@@ -109,6 +125,7 @@ export async function sendFirstPartyPageview(payload: {
     referrer: payload.referrer,
     locale: payload.locale,
     sessionId: getOrCreateSessionId(),
+    visitorId: getOrCreateVisitorId(),
     timeZone,
   });
   const url = `${resolveApiRoot()}/api/analytics/collect`;

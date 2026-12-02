@@ -9,10 +9,14 @@ import {
 } from "./analytics-window";
 import {
   aggregateCountryRows,
+  cleanIpCandidate,
   countryCodesForFilter,
+  countryFromAcceptLanguage,
   countryFromTimeZone,
   isPublicIp,
+  lookupCountryOffline,
   normalizeCountryCode,
+  normalizeCountryFilter,
   normalizeCountryLabel,
 } from "./analytics-country";
 
@@ -22,7 +26,9 @@ type CollectPayload = {
   referrer?: string;
   locale?: string;
   sessionId?: string;
+  visitorId?: string;
   timeZone?: string;
+  acceptLanguage?: string;
   countryCode?: string;
   userAgent?: string;
   ip?: string;
@@ -58,17 +64,67 @@ export class AnalyticsService {
       });
       this.logger.log("Added country_code column to analytics_pageviews table");
     }
+
+    // Ensure composite index (created_at, country_code) for fast range + country scans
+    try {
+      const [existing] = (await this.knex.raw(
+        "SHOW INDEX FROM `analytics_pageviews` WHERE Key_name = 'idx_analytics_created_country'",
+      )) as any;
+      if (!existing || existing.length === 0) {
+        await this.knex.raw(
+          "CREATE INDEX `idx_analytics_created_country` ON `analytics_pageviews` (`created_at`, `country_code`)",
+        );
+      }
+    } catch {
+      // Ignore if DB engine doesn't support SHOW INDEX or index already exists
+    }
+
     this.tableReady = true;
   }
 
-  private visitorHash(ip?: string, ua?: string) {
-    const raw = `${ip || "0.0.0.0"}|${(ua || "").slice(0, 180)}`;
+  private visitorHash(ip?: string, ua?: string, visitorId?: string, sessionId?: string) {
+    const cleanIp = cleanIpCandidate(ip);
+    const cleanVid = visitorId ? String(visitorId).trim().slice(0, 80) : "";
+    const cleanSid = sessionId ? String(sessionId).trim().slice(0, 80) : "";
+    let raw: string;
+    if (cleanIp && isPublicIp(cleanIp)) {
+      raw = `${cleanIp}|${(ua || "").slice(0, 180)}`;
+    } else if (cleanVid) {
+      raw = `vid:${cleanVid}`;
+    } else if (cleanSid) {
+      raw = `sid:${cleanSid}`;
+    } else {
+      raw = `0.0.0.0|${(ua || "").slice(0, 180)}`;
+    }
     return crypto.createHash("sha256").update(raw).digest("hex").slice(0, 32);
   }
 
+  private async fetchGeoJson(url: string, timeoutMs = 1500): Promise<any | null> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   private async lookupCountryByIp(rawIp?: string): Promise<string | null> {
-    if (!isPublicIp(rawIp)) return null;
-    const ip = String(rawIp).trim().replace(/^::ffff:/i, "");
+    const ip = cleanIpCandidate(rawIp);
+    if (!ip || !isPublicIp(ip)) return null;
+
+    // 1. Instant local offline MaxMind GeoIP lookup (<0.05ms, zero rate limits)
+    const offline = lookupCountryOffline(ip);
+    if (offline) return offline;
+
+    // 2. Cached remote lookup fallback
     const now = Date.now();
     const cached = this.ipCountryCache.get(ip);
     if (cached && cached.expiresAt > now) return cached.code;
@@ -78,29 +134,23 @@ export class AnalyticsService {
       if (oldestKey !== undefined) this.ipCountryCache.delete(oldestKey);
     }
 
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 1200);
-      try {
-        const res = await fetch(`https://api.country.is/${encodeURIComponent(ip)}`, {
-          signal: controller.signal,
-          headers: { Accept: "application/json" },
-        });
-        if (!res.ok) {
-          this.ipCountryCache.set(ip, { code: null, expiresAt: now + 30 * 60_000 });
-          return null;
-        }
-        const json: any = await res.json();
-        const code = normalizeCountryCode(json?.country);
-        this.ipCountryCache.set(ip, { code, expiresAt: now + 24 * 60 * 60_000 });
-        return code;
-      } finally {
-        clearTimeout(timeout);
+    // 3. Multi-provider backup HTTP lookup if offline DB didn't cover this IP
+    let code: string | null = null;
+    const primary = await this.fetchGeoJson(`https://api.country.is/${encodeURIComponent(ip)}`, 1500);
+    code = normalizeCountryCode(primary?.country);
+
+    if (!code) {
+      const secondary = await this.fetchGeoJson(`https://ipwho.is/${encodeURIComponent(ip)}`, 1500);
+      if (secondary?.success !== false) {
+        code = normalizeCountryCode(secondary?.country_code || secondary?.country);
       }
-    } catch {
-      this.ipCountryCache.set(ip, { code: null, expiresAt: now + 15 * 60_000 });
-      return null;
     }
+
+    this.ipCountryCache.set(ip, {
+      code,
+      expiresAt: now + (code ? 24 * 60 * 60_000 : 2 * 60_000),
+    });
+    return code;
   }
 
   private async resolveVisitorCountry(payload: CollectPayload): Promise<string | null> {
@@ -110,7 +160,10 @@ export class AnalyticsService {
     const fromIp = await this.lookupCountryByIp(payload.ip);
     if (fromIp) return fromIp;
 
-    return countryFromTimeZone(payload.timeZone);
+    const fromTz = countryFromTimeZone(payload.timeZone);
+    if (fromTz) return fromTz;
+
+    return countryFromAcceptLanguage(payload.acceptLanguage);
   }
 
   async collect(payload: CollectPayload) {
@@ -121,6 +174,8 @@ export class AnalyticsService {
     if (path.startsWith("/admin") || path.startsWith("/api")) return { ok: true, skipped: true };
 
     const countryCode = await this.resolveVisitorCountry(payload);
+    const vHash = this.visitorHash(payload.ip, payload.userAgent, payload.visitorId, payload.sessionId);
+    const sid = payload.sessionId ? String(payload.sessionId).slice(0, 64) : null;
 
     await this.knex("analytics_pageviews").insert({
       path,
@@ -128,10 +183,25 @@ export class AnalyticsService {
       referrer: payload.referrer ? String(payload.referrer).slice(0, 1000) : null,
       locale: payload.locale ? String(payload.locale).slice(0, 16) : null,
       country_code: countryCode,
-      session_id: payload.sessionId ? String(payload.sessionId).slice(0, 64) : null,
-      visitor_hash: this.visitorHash(payload.ip, payload.userAgent),
+      session_id: sid,
+      visitor_hash: vHash,
       user_agent: payload.userAgent ? String(payload.userAgent).slice(0, 500) : null,
     });
+
+    // Self-heal earlier NULL country rows from this same visitor/session (non-blocking)
+    if (countryCode && (vHash || sid)) {
+      const cutoffSec = Math.floor(Date.now() / 1000) - 30 * 86400;
+      void this.knex("analytics_pageviews")
+        .whereNull("country_code")
+        .andWhereRaw("created_at >= FROM_UNIXTIME(?)", [cutoffSec])
+        .andWhere((qb) => {
+          if (vHash) qb.where("visitor_hash", vHash);
+          if (sid) qb.orWhere("session_id", sid);
+        })
+        .update({ country_code: countryCode })
+        .catch(() => {});
+    }
+
     return { ok: true, countryCode };
   }
 
@@ -139,13 +209,14 @@ export class AnalyticsService {
     await this.ensureTable();
     const query: AnalyticsQuery = typeof input === "number" ? { minutes: input } : input || {};
     const window = resolveAnalyticsWindow(query);
-    const selectedCountry = normalizeCountryCode(query.country);
+    const selectedCountry = normalizeCountryFilter(query.country);
     const filterCodes = countryCodesForFilter(selectedCountry);
     const fromSec = Math.floor(window.from.getTime() / 1000);
     const toSec = Math.floor(window.to.getTime() / 1000);
     const sessionOffset = await this.sessionOffsetMinutes();
     const bucketSql = this.bucketSql(window.granularity, window.tzOffsetMinutes - sessionOffset);
-    const inWindow = "UNIX_TIMESTAMP(created_at) >= ? AND UNIX_TIMESTAMP(created_at) < ?";
+    // Sargable range condition so MySQL uses the created_at / (created_at, country_code) index
+    const inWindow = "created_at >= FROM_UNIXTIME(?) AND created_at < FROM_UNIXTIME(?)";
     const bounds = [fromSec, toSec];
 
     const filteredBase = () => {
@@ -156,34 +227,59 @@ export class AnalyticsService {
       return qb;
     };
 
-    const [activeSessionsRow] = await filteredBase().countDistinct({ c: "session_id" });
-    const [activeVisitorsRow] = await filteredBase().countDistinct({ c: "visitor_hash" });
-    const [pageviewsRow] = await filteredBase().count({ c: "*" });
-
-    const topPages = await filteredBase()
-      .select("path")
-      .count({ views: "*" })
-      .groupBy("path")
-      .orderBy("views", "desc")
-      .limit(12);
-
-    const byLocaleRows = await filteredBase()
-      .select(this.knex.raw("COALESCE(NULLIF(TRIM(locale), ''), '—') as locale"))
-      .count({ views: "*" })
-      .groupByRaw("COALESCE(NULLIF(TRIM(locale), ''), '—')")
-      .orderBy("views", "desc")
-      .limit(12);
-
-    // Always aggregate countries across the entire selected time window (unfiltered by country)
-    // so admins always see which countries have visitors and can switch countries freely.
-    const rawCountryRows = await this.knex("analytics_pageviews")
-      .select("country_code")
-      .count({ views: "*" })
-      .countDistinct({ visitors: "visitor_hash" })
-      .whereRaw(inWindow, bounds)
-      .whereNotNull("country_code")
-      .andWhereRaw("TRIM(country_code) <> ''")
-      .groupBy("country_code");
+    const [
+      [activeSessionsRow],
+      [activeVisitorsRow],
+      [pageviewsRow],
+      topPages,
+      byLocaleRows,
+      rawCountryRows,
+      [unknownCountryRow],
+      recent,
+      byBucket,
+    ] = await Promise.all([
+      filteredBase().countDistinct({ c: "session_id" }),
+      filteredBase().countDistinct({ c: "visitor_hash" }),
+      filteredBase().count({ c: "*" }),
+      filteredBase()
+        .select("path")
+        .count({ views: "*" })
+        .groupBy("path")
+        .orderBy("views", "desc")
+        .limit(12),
+      filteredBase()
+        .select(this.knex.raw("COALESCE(NULLIF(TRIM(locale), ''), '—') as locale"))
+        .count({ views: "*" })
+        .groupByRaw("COALESCE(NULLIF(TRIM(locale), ''), '—')")
+        .orderBy("views", "desc")
+        .limit(12),
+      // Always aggregate countries across the entire selected time window (unfiltered by country)
+      // so admins always see exact visitor counts per country and can switch freely.
+      this.knex("analytics_pageviews")
+        .select("country_code")
+        .count({ views: "*" })
+        .countDistinct({ visitors: "visitor_hash" })
+        .whereRaw(inWindow, bounds)
+        .whereNotNull("country_code")
+        .andWhereRaw("TRIM(country_code) <> ''")
+        .groupBy("country_code"),
+      this.knex("analytics_pageviews")
+        .count({ views: "*" })
+        .countDistinct({ visitors: "visitor_hash" })
+        .whereRaw(inWindow, bounds)
+        .andWhere((qb) => {
+          qb.whereNull("country_code").orWhereRaw("TRIM(country_code) = ''");
+        }),
+      filteredBase()
+        .select("path", "title", "locale", "country_code", "referrer", "created_at")
+        .orderBy("created_at", "desc")
+        .limit(25),
+      filteredBase()
+        .select(this.knex.raw(`${bucketSql} as bucket`))
+        .count({ views: "*" })
+        .groupBy("bucket")
+        .orderBy("bucket", "asc"),
+    ]);
 
     const byCountry = aggregateCountryRows(
       (rawCountryRows || []).map((r: any) => ({
@@ -192,17 +288,6 @@ export class AnalyticsService {
         visitors: Number(r.visitors || 0),
       })),
     );
-
-    const recent = await filteredBase()
-      .select("path", "title", "locale", "country_code", "referrer", "created_at")
-      .orderBy("created_at", "desc")
-      .limit(25);
-
-    const byBucket = await filteredBase()
-      .select(this.knex.raw(`${bucketSql} as bucket`))
-      .count({ views: "*" })
-      .groupBy("bucket")
-      .orderBy("bucket", "asc");
 
     const sparse = byBucket.map((r: any) => ({ t: String(r.bucket ?? ""), views: Number(r.views || 0) }));
 
@@ -217,6 +302,8 @@ export class AnalyticsService {
       activeSessions: Number((activeSessionsRow as any)?.c || 0),
       activeVisitors: Number((activeVisitorsRow as any)?.c || 0),
       pageviews: Number((pageviewsRow as any)?.c || 0),
+      unknownCountryVisitors: Number((unknownCountryRow as any)?.visitors || 0),
+      unknownCountryViews: Number((unknownCountryRow as any)?.views || 0),
       topPages: topPages.map((r: any) => ({ path: r.path, views: Number(r.views || 0) })),
       byLocale: byLocaleRows.map((r: any) => ({
         locale: String(r.locale || "—"),
@@ -261,6 +348,14 @@ export class AnalyticsService {
     return `DATE_FORMAT(${expr}, '${fmt}')`;
   }
 
+  private formatYmdInOffset(date: Date, tzOffsetMinutes: number): string {
+    const shifted = new Date(date.getTime() + tzOffsetMinutes * 60_000);
+    const y = shifted.getUTCFullYear();
+    const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(shifted.getUTCDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
   getGaConfigStatus() {
     const measurementId = String(
       process.env.GA_MEASUREMENT_ID || process.env.VITE_GA_MEASUREMENT_ID || "G-X750JBGTXR",
@@ -284,12 +379,12 @@ export class AnalyticsService {
   }
 
   /**
-   * Optional Google Analytics Data API realtime pull.
-   * Requires GA4_PROPERTY_ID + GA_SERVICE_ACCOUNT_JSON (stringified service account).
+   * Optional Google Analytics Data API pull.
+   * Uses runRealtimeReport for Live windows and runReport for calendar Day/Week/Month/Year windows.
    */
-  async getGaRealtime(country?: string) {
+  async getGaRealtime(country?: string, query?: AnalyticsQuery) {
     const status = this.getGaConfigStatus();
-    const selectedCountry = normalizeCountryCode(country);
+    const selectedCountry = normalizeCountryFilter(country);
     if (!status.dataApiConfigured) {
       return {
         configured: false,
@@ -304,13 +399,116 @@ export class AnalyticsService {
     try {
       const token = await this.getGoogleAccessToken();
       const propertyId = String(status.propertyId || "").replace(/^properties\//, "");
-      const endpoint = `https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runRealtimeReport`;
       const headers = {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       };
 
       const filterCodes = countryCodesForFilter(selectedCountry);
+      const isHistoricalWindow = Boolean(query && query.range && query.range !== "live");
+
+      if (isHistoricalWindow && query) {
+        const win = resolveAnalyticsWindow(query);
+        const startDate = this.formatYmdInOffset(win.from, win.tzOffsetMinutes);
+        const endDate = this.formatYmdInOffset(
+          new Date(win.to.getTime() - 1000),
+          win.tzOffsetMinutes,
+        );
+        const reportEndpoint = `https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runReport`;
+
+        const screensBody: Record<string, any> = {
+          dateRanges: [{ startDate, endDate }],
+          dimensions: [{ name: "pagePath" }],
+          metrics: [{ name: "totalUsers" }, { name: "screenPageViews" }],
+          limit: 12,
+        };
+        if (filterCodes.length > 0) {
+          screensBody.dimensionFilter = {
+            filter: {
+              fieldName: "countryId",
+              inListFilter: { values: filterCodes },
+            },
+          };
+        }
+
+        const [screensRes, countryRes] = await Promise.all([
+          fetch(reportEndpoint, { method: "POST", headers, body: JSON.stringify(screensBody) }),
+          fetch(reportEndpoint, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              dateRanges: [{ startDate, endDate }],
+              dimensions: [{ name: "countryId" }, { name: "country" }],
+              metrics: [{ name: "totalUsers" }, { name: "screenPageViews" }],
+              limit: 250,
+            }),
+          }),
+        ]);
+
+        const screensJson: any = await screensRes.json();
+        if (!screensRes.ok) {
+          return {
+            configured: true,
+            selectedCountry,
+            error: screensJson?.error?.message || `GA API HTTP ${screensRes.status}`,
+            status,
+          };
+        }
+
+        const rows = Array.isArray(screensJson.rows)
+          ? screensJson.rows.map((row: any) => ({
+              page: row.dimensionValues?.[0]?.value || "(not set)",
+              activeUsers: Number(row.metricValues?.[0]?.value || 0),
+            }))
+          : [];
+
+        let byCountry: { countryCode: string; country: string; activeUsers: number; views?: number }[] = [];
+        if (countryRes.ok) {
+          const countryJson: any = await countryRes.json();
+          const merged = aggregateCountryRows(
+            Array.isArray(countryJson.rows)
+              ? countryJson.rows.map((row: any) => {
+                  const rawCode = row.dimensionValues?.[0]?.value;
+                  const rawName = row.dimensionValues?.[1]?.value;
+                  const users = Number(row.metricValues?.[0]?.value || 0);
+                  const views = Number(row.metricValues?.[1]?.value || 0);
+                  return {
+                    countryCode: rawCode,
+                    country: normalizeCountryLabel(rawName, rawCode),
+                    visitors: users,
+                    views,
+                  };
+                })
+              : [],
+          );
+          byCountry = merged.map((m) => ({
+            countryCode: m.countryCode,
+            country: m.country,
+            activeUsers: m.visitors,
+            views: m.views,
+          }));
+        }
+
+        const activeUsers =
+          filterCodes.length > 0
+            ? byCountry
+                .filter((c) => filterCodes.includes(c.countryCode))
+                .reduce((sum, c) => sum + c.activeUsers, 0)
+            : byCountry.reduce((sum, c) => sum + c.activeUsers, 0);
+
+        return {
+          configured: true,
+          selectedCountry,
+          activeUsers,
+          topScreens: rows,
+          byCountry,
+          status,
+          generatedAt: new Date().toISOString(),
+          source: "google_analytics_realtime",
+        };
+      }
+
+      const endpoint = `https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runRealtimeReport`;
       const screensBody: Record<string, any> = {
         dimensions: [{ name: "unifiedScreenName" }],
         metrics: [{ name: "activeUsers" }],

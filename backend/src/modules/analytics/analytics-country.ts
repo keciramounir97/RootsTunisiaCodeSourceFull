@@ -1,11 +1,15 @@
 /**
- * Country normalization, IP/header/timezone extraction, and Palestine mapping
+ * Country normalization, offline GeoIP, proxy-aware client IP extraction,
+ * header/timezone/Accept-Language fallback, Maghreb regional filter, and Palestine mapping
  * for first-party and Google Analytics reporting.
  *
  * All ISO-3166-1 alpha-2 codes are supported; IL / Israel is normalized to PS / Palestine.
  */
 
 const INVALID_CODES = new Set(["XX", "ZZ", "T1", "A1", "A2", "O1", "EU", "AP", ""]);
+
+export const MAGHREB_CODES = ["TN", "DZ", "MA", "LY", "MR"] as const;
+export const MAGHREB_FILTER_CODE = "MAGHREB";
 
 export const COUNTRY_NAMES_EN: Record<string, string> = {
   AF: "Afghanistan", AL: "Albania", DZ: "Algeria", AD: "Andorra", AO: "Angola",
@@ -79,7 +83,7 @@ const EXTRA_ALIASES: Record<string, string> = {
   "syrian arab republic": "SY",
   "iran, islamic republic of": "IR",
   "cape verde": "CV",
-  "eswatini": "SZ",
+  eswatini: "SZ",
   swaziland: "SZ",
   uae: "AE",
   tunisie: "TN",
@@ -89,6 +93,7 @@ const EXTRA_ALIASES: Record<string, string> = {
   algerie: "DZ",
   maroc: "MA",
   libye: "LY",
+  mauritanie: "MR",
   palestine: "PS",
 };
 for (const [alias, code] of Object.entries(EXTRA_ALIASES)) {
@@ -114,6 +119,15 @@ export function normalizeCountryCode(raw?: string | null): string | null {
   return NAME_TO_CODE.get(lower) || null;
 }
 
+/** Normalize a country or regional filter value (supports "MAGHREB" or any ISO-2 country). */
+export function normalizeCountryFilter(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+  if (trimmed.toUpperCase() === MAGHREB_FILTER_CODE) return MAGHREB_FILTER_CODE;
+  return normalizeCountryCode(trimmed);
+}
+
 export function normalizeCountryLabel(rawName?: string | null, code?: string | null): string {
   const normalizedCode = normalizeCountryCode(code) || normalizeCountryCode(rawName);
   if (normalizedCode === "PS") return "Palestine";
@@ -125,12 +139,13 @@ export function normalizeCountryLabel(rawName?: string | null, code?: string | n
   return clean || "Unknown";
 }
 
-/** DB & GA4 filter codes corresponding to a normalized country selection. */
+/** DB & GA4 filter codes corresponding to a normalized country or regional filter selection. */
 export function countryCodesForFilter(raw?: string | null): string[] {
-  const code = normalizeCountryCode(raw);
-  if (!code) return [];
-  if (code === "PS") return ["PS", "IL"];
-  return [code];
+  const filter = normalizeCountryFilter(raw);
+  if (!filter) return [];
+  if (filter === MAGHREB_FILTER_CODE) return [...MAGHREB_CODES];
+  if (filter === "PS") return ["PS", "IL"];
+  return [filter];
 }
 
 const COUNTRY_HEADERS = [
@@ -156,14 +171,126 @@ export function extractCountryFromHeaders(headers?: Record<string, unknown> | nu
   return null;
 }
 
+export function cleanIpCandidate(raw?: string | null): string | null {
+  if (!raw) return null;
+  let s = String(raw).trim().replace(/^for=/i, "").replace(/^"+|"+$/g, "");
+  if (!s || s.toLowerCase() === "unknown") return null;
+  if (s.startsWith("[")) {
+    const end = s.indexOf("]");
+    if (end > 1) s = s.slice(1, end);
+  } else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(s)) {
+    s = s.split(":")[0];
+  }
+  s = s.replace(/^::ffff:/i, "").trim();
+  return s || null;
+}
+
+function getHeaderString(headers: Record<string, unknown> | null | undefined, key: string): string {
+  if (!headers || typeof headers !== "object") return "";
+  const val = headers[key] ?? headers[key.toLowerCase()] ?? headers[key.toUpperCase()];
+  if (Array.isArray(val)) return val.map((v) => String(v || "")).join(",");
+  return typeof val === "string" ? val : "";
+}
+
+/**
+ * Extract the real public client IP across Cloudflare, Traefik, EasyPanel, Nginx, and standard proxies.
+ * Prefers the first valid PUBLIC IP so internal Docker/proxy hops (10.x, 172.16-31.x, 192.168.x) never mask visitors.
+ */
+export function extractClientIp(
+  headers?: Record<string, unknown> | null,
+  reqIp?: string | null,
+  remoteAddress?: string | null,
+): string {
+  const candidates: string[] = [];
+
+  for (const singleKey of [
+    "cf-connecting-ip",
+    "true-client-ip",
+    "fastly-client-ip",
+    "x-client-ip",
+    "x-cluster-client-ip",
+  ]) {
+    const cleaned = cleanIpCandidate(getHeaderString(headers, singleKey));
+    if (cleaned) candidates.push(cleaned);
+  }
+
+  const xff = getHeaderString(headers, "x-forwarded-for");
+  if (xff) {
+    for (const part of xff.split(",")) {
+      const cleaned = cleanIpCandidate(part);
+      if (cleaned) candidates.push(cleaned);
+    }
+  }
+
+  const forwarded = getHeaderString(headers, "forwarded");
+  if (forwarded) {
+    const matches = forwarded.match(/for=(?:"?\[?[0-9a-fA-F:.]+\]?(?::\d+)?"?)/gi) || [];
+    for (const m of matches) {
+      const cleaned = cleanIpCandidate(m);
+      if (cleaned) candidates.push(cleaned);
+    }
+  }
+
+  const xRealIp = cleanIpCandidate(getHeaderString(headers, "x-real-ip"));
+  if (xRealIp) candidates.push(xRealIp);
+
+  const fallbackReqIp = cleanIpCandidate(reqIp);
+  if (fallbackReqIp) candidates.push(fallbackReqIp);
+
+  const fallbackRemote = cleanIpCandidate(remoteAddress);
+  if (fallbackRemote) candidates.push(fallbackRemote);
+
+  for (const ip of candidates) {
+    if (isPublicIp(ip)) return ip;
+  }
+  return candidates[0] || "";
+}
+
+let offlineGeoLoaded = false;
+let offlineGeoLookup: ((ip: string) => { country?: string } | null) | null = null;
+
+/** Fast (<0.05ms), zero-network offline MaxMind country lookup via geoip-country. */
+export function lookupCountryOffline(rawIp?: string | null): string | null {
+  const ip = cleanIpCandidate(rawIp);
+  if (!ip || !isPublicIp(ip)) return null;
+
+  if (!offlineGeoLoaded) {
+    offlineGeoLoaded = true;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const mod = require("geoip-country");
+      if (mod && typeof mod.lookup === "function") {
+        offlineGeoLookup = mod.lookup;
+      }
+    } catch {
+      offlineGeoLookup = null;
+    }
+  }
+
+  if (!offlineGeoLookup) return null;
+  try {
+    const hit = offlineGeoLookup(ip);
+    return normalizeCountryCode(hit?.country);
+  } catch {
+    return null;
+  }
+}
+
 const TZ_TO_COUNTRY: Record<string, string> = {
+  // Maghreb & North Africa
   "Africa/Tunis": "TN",
-  "Africa/Cairo": "EG",
   "Africa/Algiers": "DZ",
   "Africa/Casablanca": "MA",
+  "Africa/El_Aaiun": "MA",
   "Africa/Tripoli": "LY",
-  "Africa/Khartoum": "SD",
+  Libya: "LY",
   "Africa/Nouakchott": "MR",
+  "Africa/Cairo": "EG",
+  Egypt: "EG",
+  "Africa/Khartoum": "SD",
+  "Africa/Juba": "SS",
+  "Africa/Ceuta": "ES",
+  // Sub-Saharan Africa
   "Africa/Johannesburg": "ZA",
   "Africa/Lagos": "NG",
   "Africa/Nairobi": "KE",
@@ -171,10 +298,45 @@ const TZ_TO_COUNTRY: Record<string, string> = {
   "Africa/Accra": "GH",
   "Africa/Dakar": "SN",
   "Africa/Abidjan": "CI",
+  "Africa/Douala": "CM",
+  "Africa/Kinshasa": "CD",
+  "Africa/Lubumbashi": "CD",
+  "Africa/Brazzaville": "CG",
+  "Africa/Bamako": "ML",
+  "Africa/Niamey": "NE",
+  "Africa/Ouagadougou": "BF",
+  "Africa/Conakry": "GN",
+  "Africa/Freetown": "SL",
+  "Africa/Monrovia": "LR",
+  "Africa/Lome": "TG",
+  "Africa/Porto-Novo": "BJ",
+  "Africa/Ndjamena": "TD",
+  "Africa/Bangui": "CF",
+  "Africa/Libreville": "GA",
+  "Africa/Malabo": "GQ",
+  "Africa/Luanda": "AO",
+  "Africa/Maputo": "MZ",
+  "Africa/Harare": "ZW",
+  "Africa/Lusaka": "ZM",
+  "Africa/Gaborone": "BW",
+  "Africa/Windhoek": "NA",
+  "Africa/Kampala": "UG",
+  "Africa/Dar_es_Salaam": "TZ",
+  "Africa/Kigali": "RW",
+  "Africa/Bujumbura": "BI",
+  "Africa/Mogadishu": "SO",
+  "Africa/Djibouti": "DJ",
+  "Africa/Asmara": "ER",
+  "Africa/Asmera": "ER",
+  "Africa/Antananarivo": "MG",
+  "Indian/Mauritius": "MU",
+  "Atlantic/Cape_Verde": "CV",
+  // Levant & Middle East
   "Asia/Gaza": "PS",
   "Asia/Hebron": "PS",
   "Asia/Jerusalem": "PS",
   "Asia/Tel_Aviv": "PS",
+  Israel: "PS",
   "Asia/Amman": "JO",
   "Asia/Beirut": "LB",
   "Asia/Damascus": "SY",
@@ -187,67 +349,174 @@ const TZ_TO_COUNTRY: Record<string, string> = {
   "Asia/Muscat": "OM",
   "Asia/Aden": "YE",
   "Asia/Tehran": "IR",
+  Iran: "IR",
+  "Asia/Nicosia": "CY",
+  "Europe/Nicosia": "CY",
+  // Asia & Oceania
   "Asia/Karachi": "PK",
+  "Asia/Kabul": "AF",
   "Asia/Kolkata": "IN",
   "Asia/Calcutta": "IN",
+  "Asia/Colombo": "LK",
+  "Asia/Kathmandu": "NP",
   "Asia/Dhaka": "BD",
+  "Asia/Yangon": "MM",
   "Asia/Jakarta": "ID",
+  "Asia/Makassar": "ID",
+  "Asia/Jayapura": "ID",
   "Asia/Kuala_Lumpur": "MY",
   "Asia/Singapore": "SG",
+  Singapore: "SG",
   "Asia/Manila": "PH",
   "Asia/Bangkok": "TH",
   "Asia/Ho_Chi_Minh": "VN",
+  "Asia/Saigon": "VN",
+  "Asia/Phnom_Penh": "KH",
+  "Asia/Vientiane": "LA",
+  "Asia/Brunei": "BN",
   "Asia/Shanghai": "CN",
+  "Asia/Chongqing": "CN",
+  "Asia/Urumqi": "CN",
   "Asia/Hong_Kong": "HK",
+  Hongkong: "HK",
+  "Asia/Macau": "MO",
   "Asia/Taipei": "TW",
   "Asia/Tokyo": "JP",
+  Japan: "JP",
   "Asia/Seoul": "KR",
+  "Asia/Pyongyang": "KP",
+  "Asia/Ulaanbaatar": "MN",
+  "Asia/Tbilisi": "GE",
+  "Asia/Yerevan": "AM",
+  "Asia/Baku": "AZ",
+  "Asia/Tashkent": "UZ",
+  "Asia/Almaty": "KZ",
+  "Asia/Bishkek": "KG",
+  "Asia/Dushanbe": "TJ",
+  "Asia/Ashgabat": "TM",
+  "Asia/Dili": "TL",
+  // Europe
   "Europe/Paris": "FR",
   "Europe/London": "GB",
+  GB: "GB",
+  "GB-Eire": "GB",
   "Europe/Berlin": "DE",
   "Europe/Rome": "IT",
   "Europe/Madrid": "ES",
+  "Atlantic/Canary": "ES",
   "Europe/Malta": "MT",
   "Europe/Brussels": "BE",
   "Europe/Amsterdam": "NL",
+  "Europe/Luxembourg": "LU",
   "Europe/Zurich": "CH",
   "Europe/Vienna": "AT",
   "Europe/Lisbon": "PT",
+  Portugal: "PT",
   "Europe/Dublin": "IE",
+  Eire: "IE",
   "Europe/Stockholm": "SE",
   "Europe/Oslo": "NO",
   "Europe/Copenhagen": "DK",
   "Europe/Helsinki": "FI",
+  "Atlantic/Reykjavik": "IS",
+  Iceland: "IS",
   "Europe/Warsaw": "PL",
+  Poland: "PL",
   "Europe/Prague": "CZ",
+  "Europe/Bratislava": "SK",
   "Europe/Budapest": "HU",
   "Europe/Bucharest": "RO",
+  "Europe/Sofia": "BG",
   "Europe/Athens": "GR",
   "Europe/Istanbul": "TR",
+  "Asia/Istanbul": "TR",
+  Turkey: "TR",
   "Europe/Moscow": "RU",
+  "Europe/Samara": "RU",
+  "Asia/Yekaterinburg": "RU",
+  "Asia/Novosibirsk": "RU",
+  "Asia/Vladivostok": "RU",
   "Europe/Kyiv": "UA",
   "Europe/Kiev": "UA",
+  "Europe/Minsk": "BY",
+  "Europe/Chisinau": "MD",
+  "Europe/Belgrade": "RS",
+  "Europe/Zagreb": "HR",
+  "Europe/Ljubljana": "SI",
+  "Europe/Sarajevo": "BA",
+  "Europe/Skopje": "MK",
+  "Europe/Podgorica": "ME",
+  "Europe/Tirane": "AL",
+  "Europe/Tallinn": "EE",
+  "Europe/Riga": "LV",
+  "Europe/Vilnius": "LT",
+  "Europe/Monaco": "MC",
+  "Europe/Andorra": "AD",
+  "Europe/San_Marino": "SM",
+  "Europe/Vatican": "VA",
+  // Americas
   "America/New_York": "US",
   "America/Chicago": "US",
   "America/Denver": "US",
   "America/Los_Angeles": "US",
   "America/Phoenix": "US",
   "America/Anchorage": "US",
+  "America/Detroit": "US",
+  "America/Boise": "US",
+  "America/Indianapolis": "US",
+  "America/Indiana/Indianapolis": "US",
   "Pacific/Honolulu": "US",
+  "US/Eastern": "US",
+  "US/Central": "US",
+  "US/Mountain": "US",
+  "US/Pacific": "US",
   "America/Toronto": "CA",
   "America/Montreal": "CA",
   "America/Vancouver": "CA",
   "America/Edmonton": "CA",
+  "America/Winnipeg": "CA",
+  "America/Halifax": "CA",
+  "America/St_Johns": "CA",
+  "Canada/Eastern": "CA",
+  "Canada/Central": "CA",
+  "Canada/Pacific": "CA",
   "America/Mexico_City": "MX",
+  "America/Cancun": "MX",
+  "America/Monterrey": "MX",
+  "America/Tijuana": "MX",
   "America/Sao_Paulo": "BR",
+  "America/Fortaleza": "BR",
+  "America/Recife": "BR",
+  "America/Manaus": "BR",
   "America/Argentina/Buenos_Aires": "AR",
+  "America/Buenos_Aires": "AR",
   "America/Bogota": "CO",
   "America/Santiago": "CL",
   "America/Lima": "PE",
+  "America/Caracas": "VE",
+  "America/Guayaquil": "EC",
+  "America/La_Paz": "BO",
+  "America/Asuncion": "PY",
+  "America/Montevideo": "UY",
+  "America/Panama": "PA",
+  "America/Costa_Rica": "CR",
+  "America/Guatemala": "GT",
+  "America/Havana": "CU",
+  "America/Santo_Domingo": "DO",
+  "America/Puerto_Rico": "PR",
+  "America/Jamaica": "JM",
+  "America/Port-au-Prince": "HT",
+  "America/El_Salvador": "SV",
+  "America/Tegucigalpa": "HN",
+  "America/Managua": "NI",
+  // Oceania
   "Australia/Sydney": "AU",
   "Australia/Melbourne": "AU",
+  "Australia/Brisbane": "AU",
   "Australia/Perth": "AU",
+  "Australia/Adelaide": "AU",
   "Pacific/Auckland": "NZ",
+  "Pacific/Fiji": "FJ",
 };
 
 export function countryFromTimeZone(tz?: string | null): string | null {
@@ -256,9 +525,31 @@ export function countryFromTimeZone(tz?: string | null): string | null {
   return normalizeCountryCode(TZ_TO_COUNTRY[clean] || null);
 }
 
+/** Last-resort fallback: extract explicit region subtag (e.g. fr-TN, ar-DZ, ar-MA, ar-EG, ar-PS) from Accept-Language. */
+export function countryFromAcceptLanguage(header?: string | null): string | null {
+  if (!header) return null;
+  const entries = String(header)
+    .split(",")
+    .map((part) => {
+      const [tagPart, ...params] = part.trim().split(";");
+      const qParam = params.find((p) => p.trim().startsWith("q="));
+      const q = qParam ? Number(qParam.trim().slice(2)) : 1;
+      return { tag: (tagPart || "").trim(), q: Number.isFinite(q) ? q : 0 };
+    })
+    .filter((e) => e.tag)
+    .sort((a, b) => b.q - a.q);
+
+  for (const { tag } of entries) {
+    const match = /^[a-z]{2,3}[-_](?:[A-Za-z]{4}[-_])?([A-Za-z]{2})(?:$|[-_])/.exec(tag);
+    if (!match) continue;
+    const code = normalizeCountryCode(match[1]);
+    if (code) return code;
+  }
+  return null;
+}
+
 export function isPublicIp(rawIp?: string | null): boolean {
-  if (!rawIp) return false;
-  const ip = String(rawIp).trim().replace(/^::ffff:/i, "");
+  const ip = cleanIpCandidate(rawIp);
   if (!ip || ip === "::1" || ip === "localhost") return false;
   if (/^127\./.test(ip) || /^10\./.test(ip) || /^192\.168\./.test(ip) || /^169\.254\./.test(ip) || /^0\./.test(ip)) {
     return false;

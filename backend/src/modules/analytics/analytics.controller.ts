@@ -1,6 +1,10 @@
 import { Body, Controller, Get, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { AnalyticsService } from "./analytics.service";
-import { extractCountryFromHeaders, normalizeCountryCode } from "./analytics-country";
+import {
+  extractClientIp,
+  extractCountryFromHeaders,
+  normalizeCountryFilter,
+} from "./analytics-country";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
@@ -11,19 +15,21 @@ export class AnalyticsController {
 
   @Post("analytics/collect")
   async collect(@Body() body: any, @Req() req: any) {
-    const ip =
-      (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ||
-      req.ip ||
-      req.socket?.remoteAddress ||
-      "";
+    const ip = extractClientIp(req.headers, req.ip, req.socket?.remoteAddress);
     const headerCountry = extractCountryFromHeaders(req.headers);
+    const acceptLanguage =
+      typeof req.headers["accept-language"] === "string"
+        ? req.headers["accept-language"]
+        : undefined;
     return this.analyticsService.collect({
       path: body?.path,
       title: body?.title,
       referrer: body?.referrer,
       locale: body?.locale,
       sessionId: body?.sessionId,
+      visitorId: body?.visitorId,
       timeZone: body?.timeZone,
+      acceptLanguage,
       countryCode: headerCountry || body?.countryCode || undefined,
       userAgent: req.headers["user-agent"],
       ip,
@@ -44,18 +50,19 @@ export class AnalyticsController {
   ) {
     const parsedOffset = Number(tzOffset);
     const parsedMinutes = minutes !== undefined && minutes !== "" ? Number(minutes) : undefined;
-    const normalizedCountry = normalizeCountryCode(country) || undefined;
+    const normalizedCountry = normalizeCountryFilter(country) || undefined;
+    const analyticsQuery = {
+      minutes: Number.isFinite(parsedMinutes) ? parsedMinutes : undefined,
+      date,
+      range,
+      from,
+      to,
+      tzOffsetMinutes: Number.isFinite(parsedOffset) ? parsedOffset : undefined,
+      country: normalizedCountry,
+    };
     const [live, ga] = await Promise.all([
-      this.analyticsService.getLive({
-        minutes: Number.isFinite(parsedMinutes) ? parsedMinutes : undefined,
-        date,
-        range,
-        from,
-        to,
-        tzOffsetMinutes: Number.isFinite(parsedOffset) ? parsedOffset : undefined,
-        country: normalizedCountry,
-      }),
-      this.analyticsService.getGaRealtime(normalizedCountry),
+      this.analyticsService.getLive(analyticsQuery),
+      this.analyticsService.getGaRealtime(normalizedCountry, analyticsQuery),
     ]);
     return {
       live,

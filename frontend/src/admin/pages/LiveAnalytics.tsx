@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, BarChart3, Eye, Globe2, RefreshCcw, Users } from "lucide-react";
+import { Activity, BarChart3, Eye, Globe2, Info, MapPin, RefreshCcw, Users } from "lucide-react";
 import { api } from "../../api/client";
 import { useTranslation } from "../../context/TranslationContext";
 import AnalyticsCalendar, {
@@ -9,7 +9,7 @@ import AnalyticsCalendar, {
 } from "../components/AnalyticsCalendar";
 import AnalyticsCountryFilter from "../components/AnalyticsCountryFilter";
 import {
-  countryFlag,
+  MAGHREB_FILTER_CODE,
   getCountryDisplayName,
   mergeCountryTraffic,
 } from "../utils/countries";
@@ -25,6 +25,8 @@ type LivePayload = {
     activeSessions?: number;
     activeVisitors?: number;
     pageviews?: number;
+    unknownCountryVisitors?: number;
+    unknownCountryViews?: number;
     topPages?: { path: string; views: number }[];
     byLocale?: { locale: string; views: number }[];
     byCountry?: { countryCode: string; country: string; visitors: number; views: number }[];
@@ -46,7 +48,7 @@ type LivePayload = {
     selectedCountry?: string | null;
     activeUsers?: number;
     topScreens?: { page: string; activeUsers: number }[];
-    byCountry?: { countryCode?: string; country: string; activeUsers: number }[];
+    byCountry?: { countryCode?: string; country: string; activeUsers: number; views?: number }[];
     error?: string;
     message?: string;
     source?: string;
@@ -216,14 +218,20 @@ export default function LiveAnalytics() {
     return String(year);
   }, [anchor, liveMinutesLabel, locale, range]);
 
-  const selectedCountryDisplay = selectedCountry
-    ? `${countryFlag(selectedCountry)} ${getCountryDisplayName(selectedCountry, locale)}`
-    : null;
+  const maghrebAllLabel = t("ga_region_maghreb", "Maghreb (All 5)");
+  const selectedCountryDisplay =
+    selectedCountry === MAGHREB_FILTER_CODE
+      ? maghrebAllLabel
+      : selectedCountry
+        ? `${getCountryDisplayName(selectedCountry, locale)} (${selectedCountry})`
+        : null;
 
   const granularityLabel = t(
     `ga_bucket_${live?.seriesGranularity || "hour"}`,
     live?.seriesGranularity || "hour",
   );
+
+  const unknownCountryVisitors = Number(live?.unknownCountryVisitors || 0);
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="space-y-6">
@@ -272,6 +280,9 @@ export default function LiveAnalytics() {
           selectLabel: t("ga_country_select_label", "Select country"),
           countriesWithVisitors: t("ga_countries_with_visitors", "Countries with visitors"),
           allCountriesGroup: t("ga_all_countries_group", "All countries"),
+          zeroVisitorsGroup: t("ga_countries_zero_visitors", "0 visitors"),
+          maghrebQuickFilter: t("ga_maghreb_quick_filter", "Quick filter — Maghreb countries"),
+          maghrebAll: maghrebAllLabel,
           visitorsShort: t("ga_visitors_short", "visitors"),
           clearFilter: t("ga_country_reset", "Show all countries"),
           filteredBy: t("ga_filtered_by_country", "Filtered by country:"),
@@ -279,6 +290,7 @@ export default function LiveAnalytics() {
             "ga_no_country_visitors_yet",
             "No visitor countries recorded for this period yet.",
           ),
+          noMatchingCountry: t("ga_no_country_match", "No matching country"),
           activeCountriesCount: t("ga_active_countries_count", "{n} active countries"),
         }}
         onCountryChange={setSelectedCountry}
@@ -410,12 +422,19 @@ export default function LiveAnalytics() {
               (live?.recent || []).map((row, idx) => (
                 <div key={`${row.created_at}-${idx}`} className="border-b border-[var(--border)]/60 pb-2 text-sm">
                   <div className="truncate font-mono text-[var(--foreground)]">{row.path || "/"}</div>
-                  <div className="text-xs text-[var(--muted-foreground)]">
-                    {row.locale || "—"}
-                    {row.country_code
-                      ? ` · ${countryFlag(row.country_code)} ${getCountryDisplayName(row.country_code, locale)}`
-                      : ""}
-                    {row.created_at ? ` · ${new Date(row.created_at).toLocaleString(locale)}` : ""}
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+                    <span className="uppercase">{row.locale || "—"}</span>
+                    {row.country_code ? (
+                      <span className="inline-flex items-center gap-1">
+                        <span>·</span>
+                        <MapPin className="h-3 w-3 text-[var(--gold)]" aria-hidden="true" />
+                        <span className="font-mono text-[10px] font-semibold uppercase text-[var(--foreground)]">
+                          {row.country_code}
+                        </span>
+                        <span>{getCountryDisplayName(row.country_code, locale)}</span>
+                      </span>
+                    ) : null}
+                    {row.created_at ? <span>· {new Date(row.created_at).toLocaleString(locale)}</span> : null}
                   </div>
                 </div>
               ))
@@ -485,7 +504,10 @@ export default function LiveAnalytics() {
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-2 truncate">
-                        <span aria-hidden="true">{countryFlag(row.countryCode)}</span>
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--gold)]" aria-hidden="true" />
+                        <span className="rounded border border-[var(--gold)]/35 bg-[var(--muted)] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--foreground)]">
+                          {row.countryCode}
+                        </span>
                         <span className="truncate">{row.country}</span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
@@ -502,6 +524,17 @@ export default function LiveAnalytics() {
               })
             )}
           </ul>
+          {unknownCountryVisitors > 0 ? (
+            <p className="mt-3 flex items-center gap-1.5 border-t border-[var(--border)]/60 pt-2.5 text-xs text-[var(--muted-foreground)]">
+              <Info className="h-3.5 w-3.5 shrink-0 text-[var(--gold)]" aria-hidden="true" />
+              <span>
+                {t("ga_unattributed_visitors", "{n} earlier visitors without country data").replace(
+                  "{n}",
+                  String(unknownCountryVisitors),
+                )}
+              </span>
+            </p>
+          ) : null}
           {(ga?.topScreens || []).length > 0 ? (
             <ul className="mt-4 space-y-1 border-t border-[var(--border)]/60 pt-3 text-sm">
               {ga!.topScreens!.map((row) => (

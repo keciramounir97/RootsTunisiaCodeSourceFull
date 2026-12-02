@@ -6619,5 +6619,10 @@
   "legacy.legacy.requested": "Mitlub",
   "legacy.legacy.send": "Ibgħat",
   "legacy.legacy.unknown_user": "Utent mhux magħruf",
-  "legacy.legacy.write_reflection": "Itektik kumment jew memorja..."
+  "legacy.legacy.write_reflection": "Itektik kumment jew memorja...",
+  "ga_maghreb_quick_filter": "Filtru rapidu — Pajjiżi tal-Magreb",
+  "ga_region_maghreb": "Magreb (5 pajjiżi)",
+  "ga_countries_zero_visitors": "0 viżitaturi",
+  "ga_unattributed_visitors": "{n} viżitaturi preċedenti mingħajr dejta tal-pajjiż",
+  "ga_no_country_match": "L-ebda pajjiż ma jaqbel"
 }

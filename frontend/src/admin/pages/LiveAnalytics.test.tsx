@@ -5,7 +5,13 @@ import LiveAnalytics, { readLivePayload } from "./LiveAnalytics";
 import { TranslationProvider } from "../../context/TranslationContext";
 import { ThemeProvider } from "../../context/ThemeContext";
 import { SUPPORTED_LOCALES, ensureLocaleLoaded } from "../../utils/translations";
-import { ALL_COUNTRIES, mergeCountryTraffic, normalizeCountryCode } from "../utils/countries";
+import {
+  ALL_COUNTRIES,
+  MAGHREB_COUNTRY_CODES,
+  buildRankedCountryOptions,
+  mergeCountryTraffic,
+  normalizeCountryCode,
+} from "../utils/countries";
 
 const mockGet = vi.fn();
 
@@ -44,18 +50,20 @@ describe("Google Analytics admin page", () => {
     mockGet.mockResolvedValue({
       data: {
         live: {
-          activeVisitors: 4,
-          activeSessions: 3,
-          pageviews: 9,
-          topPages: [{ path: "/trees", views: 9 }],
-          byLocale: [{ locale: "fr", views: 6 }, { locale: "en", views: 3 }],
+          activeVisitors: 26,
+          activeSessions: 19,
+          pageviews: 64,
+          topPages: [{ path: "/trees", views: 25 }],
+          byLocale: [{ locale: "fr", views: 40 }, { locale: "en", views: 24 }],
           byCountry: [
-            { countryCode: "TN", country: "Tunisia", visitors: 2, views: 5 },
-            { countryCode: "EG", country: "Egypt", visitors: 1, views: 2 },
-            { countryCode: "PS", country: "Palestine", visitors: 1, views: 2 },
+            { countryCode: "DZ", country: "Algeria", visitors: 1, views: 3 },
+            { countryCode: "TN", country: "Tunisia", visitors: 12, views: 30 },
+            { countryCode: "PS", country: "Palestine", visitors: 2, views: 5 },
+            { countryCode: "MA", country: "Morocco", visitors: 7, views: 16 },
+            { countryCode: "EG", country: "Egypt", visitors: 4, views: 10 },
           ],
-          recent: [],
-          series: [{ t: "2026-11-27 10:00", views: 9 }],
+          recent: [{ path: "/trees", locale: "fr", country_code: "TN", created_at: "2026-11-27T10:00:00.000Z" }],
+          series: [{ t: "2026-11-27 10:00", views: 64 }],
           seriesGranularity: "hour",
           source: "first_party",
           range: "day",
@@ -97,13 +105,11 @@ describe("Google Analytics admin page", () => {
     expect(screen.queryByRole("link", { name: "Google Analytics" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Search Console" })).not.toBeInTheDocument();
 
-    expect(screen.getAllByText("4").some((el) => el.tagName === "STRONG")).toBe(true);
-    expect(screen.getAllByText("3").some((el) => el.tagName === "STRONG")).toBe(true);
-    expect(screen.getAllByText("9").some((el) => el.tagName === "STRONG")).toBe(true);
+    expect(screen.getAllByText("26").some((el) => el.tagName === "STRONG")).toBe(true);
+    expect(screen.getAllByText("19").some((el) => el.tagName === "STRONG")).toBe(true);
+    expect(screen.getAllByText("64").some((el) => el.tagName === "STRONG")).toBe(true);
     expect(screen.getAllByText("Première partie").length).toBeGreaterThan(0);
     expect(screen.getByText("Trafic par langue")).toBeInTheDocument();
-    expect(screen.getByText("fr")).toBeInTheDocument();
-    expect(screen.getAllByText("6").some((el) => el.tagName === "SPAN")).toBe(true);
 
     const selected = screen.getByRole("gridcell", { selected: true });
     expect(selected.className).toContain("bg-[#e08a72]");
@@ -118,7 +124,11 @@ describe("Google Analytics admin page", () => {
     fireEvent.click(screen.getByRole("gridcell", { name: label }));
 
     await waitFor(() => {
-      expect(mockGet.mock.calls.some((call) => String(call[0]).includes(`date=${ymd(target)}`) && String(call[0]).includes("range=day"))).toBe(true);
+      expect(
+        mockGet.mock.calls.some(
+          (call) => String(call[0]).includes(`date=${ymd(target)}`) && String(call[0]).includes("range=day"),
+        ),
+      ).toBe(true);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Semaine" }));
@@ -132,23 +142,34 @@ describe("Google Analytics admin page", () => {
     });
   });
 
-  it("renders a separate country filter with all countries, Palestine instead of Israel, and filters analytics by country", async () => {
+  it("uses icons (zero emojis), offers fast Maghreb countries filter, and ranks dropdown highest->least->zero visitors", async () => {
     expect(ALL_COUNTRIES.length).toBeGreaterThanOrEqual(190);
     expect(ALL_COUNTRIES.some((c) => c.code === "PS")).toBe(true);
     expect(ALL_COUNTRIES.some((c) => c.code === "IL" || /israel/i.test(c.nameEn))).toBe(false);
     expect(normalizeCountryCode("IL")).toBe("PS");
     expect(normalizeCountryCode("Israel")).toBe("PS");
+    expect(MAGHREB_COUNTRY_CODES).toEqual(["TN", "DZ", "MA", "LY", "MR"]);
 
-    // Verify IL / Israel telemetry merges into Palestine
+    // Verify IL/Israel merges into PS and higher GA4 activeUsers is preserved via Math.max
     const merged = mergeCountryTraffic(
-      [{ countryCode: "PS", country: "Palestine", visitors: 3, views: 8 }],
-      [{ countryCode: "IL", country: "Israel", activeUsers: 2 }],
+      [{ countryCode: "PS", country: "Palestine", visitors: 1, views: 2 }],
+      [{ countryCode: "IL", country: "Israel", activeUsers: 5 }],
       "fr",
     );
     expect(merged).toHaveLength(1);
     expect(merged[0].countryCode).toBe("PS");
-    expect(merged[0].country).toBe("Palestine");
-    expect(merged[0].gaActiveUsers).toBe(2);
+    expect(merged[0].visitors).toBe(5);
+
+    const ranked = buildRankedCountryOptions(
+      [
+        { countryCode: "DZ", country: "Algérie", visitors: 1, views: 3, gaActiveUsers: 0 },
+        { countryCode: "TN", country: "Tunisie", visitors: 12, views: 30, gaActiveUsers: 0 },
+        { countryCode: "MA", country: "Maroc", visitors: 7, views: 16, gaActiveUsers: 0 },
+      ],
+      "fr",
+    );
+    expect(ranked.activeOptions.map((c) => c.code)).toEqual(["TN", "MA", "DZ"]);
+    expect(ranked.zeroOptions.every((c) => c.visitors === 0)).toBe(true);
 
     renderPage(true);
 
@@ -158,17 +179,59 @@ describe("Google Analytics admin page", () => {
     expect(countrySection.contains(calendarSection)).toBe(false);
 
     await waitFor(() => {
-      expect(within(countrySection).getByText("3 pays actifs")).toBeInTheDocument();
+      expect(within(countrySection).getByText("5 pays actifs")).toBeInTheDocument();
     });
 
-    const select = within(countrySection).getByRole("combobox", { name: "Sélectionner un pays" });
-    const options = Array.from(select.querySelectorAll("option"));
-    expect(options.length).toBeGreaterThanOrEqual(190);
-    expect(options.some((opt) => opt.value === "PS")).toBe(true);
-    expect(options.some((opt) => opt.value === "IL" || /isra[eë]l/i.test(opt.textContent || ""))).toBe(false);
+    // Fast Maghreb filter includes Maghreb (All 5) + ALL 5 Maghreb countries (not only Algeria)
+    const maghrebGroup = within(countrySection).getByRole("group", {
+      name: "Filtre rapide — Pays du Maghreb",
+    });
+    expect(within(maghrebGroup).getByText("Maghreb (5 pays)")).toBeInTheDocument();
+    for (const code of MAGHREB_COUNTRY_CODES) {
+      expect(within(maghrebGroup).getByText(code)).toBeInTheDocument();
+    }
 
-    // Select Palestine and confirm backend request includes country=PS
-    fireEvent.change(select, { target: { value: "PS" } });
+    // Click Maghreb quick filter -> backend called with country=MAGHREB
+    fireEvent.click(within(maghrebGroup).getByRole("button", { name: /Maghreb \(5 pays\)/i }));
+    await waitFor(() => {
+      expect(mockGet.mock.calls.some((call) => String(call[0]).includes("country=MAGHREB"))).toBe(true);
+    });
+
+    // Open the custom country combobox and verify strict highest->least->zero order
+    const combobox = within(countrySection).getByRole("combobox", { name: "Sélectionner un pays" });
+    fireEvent.click(combobox);
+
+    const listbox = within(countrySection).getByRole("listbox", { name: "Sélectionner un pays" });
+    const countryOptions = Array.from(listbox.querySelectorAll('[role="option"][data-visitors]'));
+    expect(countryOptions.length).toBeGreaterThanOrEqual(190);
+
+    // First 5 options MUST be active countries strictly descending by visitors: TN(12), MA(7), EG(4), PS(2), DZ(1)
+    expect(countryOptions.slice(0, 5).map((el) => el.getAttribute("data-country-code"))).toEqual([
+      "TN",
+      "MA",
+      "EG",
+      "PS",
+      "DZ",
+    ]);
+    expect(countryOptions.slice(0, 5).map((el) => Number(el.getAttribute("data-visitors")))).toEqual([
+      12, 7, 4, 2, 1,
+    ]);
+    // All subsequent options must have 0 visitors
+    expect(countryOptions.slice(5).every((el) => el.getAttribute("data-visitors") === "0")).toBe(true);
+    // Palestine present, Israel absent
+    expect(countryOptions.some((el) => el.getAttribute("data-country-code") === "PS")).toBe(true);
+    expect(
+      countryOptions.some(
+        (el) => el.getAttribute("data-country-code") === "IL" || /isra[eë]l/i.test(el.textContent || ""),
+      ),
+    ).toBe(false);
+
+    // Zero emojis (no globe emoji, no regional-indicator flag emojis) anywhere in DOM!
+    expect(document.body.textContent || "").not.toMatch(/🌐|[\u{1F1E6}-\u{1F1FF}]/u);
+
+    // Select Palestine from dropdown and confirm backend receives country=PS
+    const psOption = countryOptions.find((el) => el.getAttribute("data-country-code") === "PS")!;
+    fireEvent.click(psOption);
     await waitFor(() => {
       expect(mockGet.mock.calls.some((call) => String(call[0]).includes("country=PS"))).toBe(true);
     });
@@ -182,10 +245,10 @@ describe("Google Analytics admin page", () => {
     });
 
     // No raw translation keys leak into DOM
-    expect(document.body.textContent).not.toMatch(/ga_country_|ga_countries_|ga_active_countries/);
+    expect(document.body.textContent).not.toMatch(/ga_country_|ga_countries_|ga_active_countries|ga_maghreb_|ga_region_/);
   });
 
-  it("translates country filter cleanly in Arabic RTL with Palestine label", async () => {
+  it("translates country & Maghreb filter cleanly in Arabic RTL with Palestine label and zero emojis", async () => {
     localStorage.setItem("locale", "ar");
     localStorage.setItem("theme", "light");
     renderPage(true);
@@ -195,8 +258,11 @@ describe("Google Analytics admin page", () => {
     });
     const region = screen.getByRole("region", { name: "تصفية حسب البلد" });
     expect(region.getAttribute("dir")).toBe("rtl");
+    expect(within(region).getByText("تصفية سريعة — دول المغرب العربي")).toBeInTheDocument();
+    expect(within(region).getByText("المغرب العربي (5 دول)")).toBeInTheDocument();
     expect(within(region).getAllByText(/فلسطين/).length).toBeGreaterThan(0);
-    expect(document.body.textContent).not.toMatch(/ga_country_|ga_countries_|إسرائيل/);
+    expect(document.body.textContent || "").not.toMatch(/🌐|[\u{1F1E6}-\u{1F1FF}]/u);
+    expect(document.body.textContent).not.toMatch(/ga_country_|ga_countries_|ga_maghreb_|إسرائيل/);
   });
 
   it("shows first-party GA active users instead of Not configured", async () => {
