@@ -98,6 +98,16 @@ export class SubscriptionsController {
         return this.service.getPaymentSettings();
     }
 
+    @Post('my/subscription/payment/proof')
+    @UseGuards(JwtAuthGuard)
+    @UseInterceptors(FileInterceptor('proof', paymentProofUploadOptions))
+    async uploadPaymentProof(@UploadedFile() file?: Express.Multer.File) {
+        if (!file?.filename) {
+            throw new BadRequestException('Payment proof file is required');
+        }
+        return { path: `/uploads/payment-proofs/${file.filename}` };
+    }
+
     @Post('my/subscription/payment')
     @UseGuards(JwtAuthGuard)
     @UseInterceptors(FileInterceptor('proof', paymentProofUploadOptions))

@@ -1017,4 +1017,52 @@ export class SettingsService implements OnModuleInit {
     );
     return this.getSiteImages();
   }
+
+  async listEmailTemplates() {
+    await this.ensureSettingsSchema();
+    const row = await this.knex("app_settings").where({ key: "email_templates_v1" }).first();
+    if (!row?.value) return [];
+    try {
+      const parsed = JSON.parse(row.value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async upsertEmailTemplate(template: any) {
+    await this.ensureSettingsSchema();
+    if (!template || typeof template !== "object") {
+      throw new BadRequestException("Template payload required");
+    }
+    const id = String(template.id || `custom_${Date.now()}`);
+    const next = {
+      id,
+      name: String(template.name || "").trim(),
+      subject: String(template.subject || "").trim(),
+      body: String(template.body || ""),
+      isDefault: Boolean(template.isDefault),
+    };
+    if (!next.name || !next.subject) {
+      throw new BadRequestException("Template name and subject are required");
+    }
+    const list = await this.listEmailTemplates();
+    const idx = list.findIndex((item) => String(item.id) === id);
+    if (idx >= 0) list[idx] = next;
+    else list.unshift(next);
+    const now = new Date().toISOString().slice(0, 19).replace("T", " ");
+    const existing = await this.knex("app_settings").where({ key: "email_templates_v1" }).first();
+    if (existing) {
+      await this.knex("app_settings")
+        .where({ key: "email_templates_v1" })
+        .update({ value: JSON.stringify(list), updated_at: now });
+    } else {
+      await this.knex("app_settings").insert({
+        key: "email_templates_v1",
+        value: JSON.stringify(list),
+        updated_at: now,
+      });
+    }
+    return next;
+  }
 }

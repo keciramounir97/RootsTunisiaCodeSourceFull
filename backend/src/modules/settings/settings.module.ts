@@ -7,6 +7,7 @@ import {
     PublicSiteImagesController,
     PublicSocialPagesController,
     SettingsController,
+    AdminEmailTemplatesController,
 } from './settings.controller';
 import { SettingsService } from './settings.service';
 
@@ -19,6 +20,7 @@ import { SettingsService } from './settings.service';
         AdminSiteImagesController,
         PublicBannerSlidesController,
         AdminBannerSlidesController,
+        AdminEmailTemplatesController,
     ],
     providers: [SettingsService],
     exports: [SettingsService],

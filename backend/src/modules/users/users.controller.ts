@@ -21,6 +21,16 @@ export class UsersController {
         return this.usersService.findValidationUsers('pending');
     }
 
+    @Get('roles')
+    async listRoles() {
+        return this.usersService.listRoles();
+    }
+
+    @Post('validate-all')
+    async validateAll(@Request() req) {
+        return this.usersService.validateAllPendingUsers(req.user.id);
+    }
+
     @Get('validation')
     async findValidationUsers(@Query('status') status?: string) {
         return this.usersService.findValidationUsers(status);
@@ -131,5 +141,26 @@ export class MyProfileController {
     @Post('send-email')
     async sendEmail(@Body() body: { to: string; subject: string; body: string }, @Request() req) {
         return this.usersService.sendUserEmail(body.to, body.subject, body.body, req.user?.id);
+    }
+}
+
+@Controller('admin/role-distribution')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('super_admin')
+export class RoleDistributionController {
+    constructor(private readonly usersService: UsersService) { }
+
+    @Get()
+    async getRoleDistribution() {
+        return this.usersService.getRoleDistribution();
+    }
+
+    @Patch(':id')
+    async updateRoleDistribution(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() body: any,
+        @Request() req,
+    ) {
+        return this.usersService.updateRoleDistribution(id, body, req.user.id);
     }
 }

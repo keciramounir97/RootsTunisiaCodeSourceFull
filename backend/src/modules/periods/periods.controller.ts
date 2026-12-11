@@ -71,25 +71,33 @@ export class PeriodsController {
   }
 
   @Post("admin/periods/:periodId/sources")
+  @Post("admin/periods/link")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("admin", "super_admin", 1, 3)
   async linkSource(
-    @Param("periodId") periodId: string,
+    @Param("periodId") periodIdParam: string,
     @Body()
     body: {
+      period_id?: string;
       source_type: string;
       source_id: number | string;
       custom_title?: string;
       custom_notes?: string;
     },
   ) {
+    const periodId = periodIdParam || body.period_id || "";
     return this.periodsService.linkSource(periodId, body);
   }
 
   @Delete("admin/periods/sources/:linkId")
+  @Delete("admin/periods/unlink/:id")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("admin", "super_admin", 1, 3)
-  async unlinkSource(@Param("linkId", ParseIntPipe) linkId: number) {
+  async unlinkSource(
+    @Param("linkId") linkIdParam?: string,
+    @Param("id") idParam?: string,
+  ) {
+    const linkId = Number(linkIdParam || idParam);
     return this.periodsService.unlinkSource(linkId);
   }
 }

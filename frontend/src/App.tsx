@@ -291,6 +291,7 @@ function AppRoutes() {
       <Route path="/periods" element={<Periods />} />
       <Route path="/periods/:periodId" element={<PeriodDetailPage />} />
       {/* Unified Sources & Archives page */}
+      <Route path="/sources-and-periods" element={<Navigate to="/archives" replace />} />
       <Route path="/archives" element={<SourcesAndArchives />} />
       <Route path="/sources" element={<SourcesAndArchives />} />
       <Route path="/access-reliability" element={<SourcesAndArchives />} />

@@ -500,4 +500,99 @@ export class UsersService {
 
         return this.update(id, updatePayload, superAdminId);
     }
+
+    async validateAllPendingUsers(adminId: number) {
+        const actor = await User.query(this.knex).findById(adminId);
+        if (!actor || ![1, 3].includes(Number(actor.role_id))) {
+            throw new ForbiddenException('Only admins can validate accounts');
+        }
+
+        const patchPayload: Record<string, any> = { status: 'active' };
+        try {
+            if (await this.knex.schema.hasColumn('users', 'is_verified')) {
+                patchPayload.is_verified = 1;
+            }
+        } catch {
+            // column is optional on older databases
+        }
+
+        const updatedCount = await this.knex('users')
+            .where((qb) => {
+                qb.whereIn('status', ['pending', 'unvalidated']).orWhereNull('status');
+            })
+            .update(patchPayload);
+
+        await this.activityService.log(adminId, 'users', `Validated all pending users (${updatedCount})`);
+        return { message: `Validated ${updatedCount} user(s)`, updatedCount };
+    }
+
+    getRoleDistributionPages() {
+        return [
+            { key: 'dashboard', label: 'Dashboard' },
+            { key: 'trees', label: 'Family Trees' },
+            { key: 'gallery', label: 'Gallery' },
+            { key: 'audios', label: 'Audios' },
+            { key: 'documents', label: 'Documents' },
+            { key: 'books', label: 'Books' },
+            { key: 'articles', label: 'Articles' },
+            { key: 'users', label: 'Users' },
+            { key: 'suggestions', label: 'Suggestions' },
+            { key: 'contact-messages', label: 'Contact Messages' },
+            { key: 'newsletter', label: 'Newsletter' },
+            { key: 'validation-approvals', label: 'Validation Approvals' },
+            { key: 'hero-images', label: 'Hero Images' },
+            { key: 'background-images', label: 'Background Images' },
+            { key: 'activity', label: 'Activity Log' },
+            { key: 'settings', label: 'Settings' },
+            { key: 'footer-settings', label: 'Footer Settings' },
+            { key: 'legal-content', label: 'Legal Content' },
+            { key: 'download-requests', label: 'Download Requests' },
+        ];
+    }
+
+    async listRoles() {
+        return this.knex('roles').select('id', 'name');
+    }
+
+    async getRoleDistribution() {
+        const [users, roles] = await Promise.all([
+            this.findAll(),
+            this.knex('roles').select('id', 'name'),
+        ]);
+        return {
+            users,
+            roles,
+            pages: this.getRoleDistributionPages(),
+        };
+    }
+
+    async updateRoleDistribution(id: number, data: any, superAdminId: number) {
+        const actor = await User.query(this.knex).findById(superAdminId);
+        if (!actor || Number(actor.role_id) !== 3) {
+            throw new ForbiddenException('Only super admin can distribute roles');
+        }
+
+        const target = await User.query(this.knex).findById(id);
+        if (!target) throw new NotFoundException('User not found');
+
+        const roleId = Number(data.roleId ?? data.role_id ?? target.role_id);
+        if (![1, 2, 3].includes(roleId)) {
+            throw new BadRequestException('Invalid role');
+        }
+
+        const allowedPageKeys = new Set(this.getRoleDistributionPages().map((page) => page.key));
+        const privileges = Array.isArray(data.privileges)
+            ? data.privileges.map((value: any) => String(value)).filter((value: string) => allowedPageKeys.has(value))
+            : [];
+
+        await User.query(this.knex)
+            .patch({
+                role_id: roleId,
+                admin_privileges: this.serializePrivileges(privileges),
+            })
+            .where('id', id);
+
+        await this.activityService.log(superAdminId, 'users', `Updated role distribution for user #${id}`);
+        return { message: 'Role distribution updated', user: await this.findOne(id) };
+    }
 }

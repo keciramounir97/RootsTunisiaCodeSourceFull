@@ -27,4 +27,14 @@ export class SearchController {
     async search(@Query('q') q: string, @Request() req) {
         return this.searchService.search(q, req.user);
     }
+
+    @Get('search/suggest')
+    @UseGuards(OptionalJwtAuthGuard)
+    async suggest(@Query('q') q: string, @Request() req) {
+        const results = await this.searchService.search(q, req.user);
+        return {
+            trees: Array.isArray(results?.trees) ? results.trees.slice(0, 8) : [],
+            people: Array.isArray(results?.people) ? results.people.slice(0, 8) : [],
+        };
+    }
 }

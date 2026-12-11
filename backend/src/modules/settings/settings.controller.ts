@@ -267,3 +267,20 @@ export class AdminBannerSlidesController {
     return this.settingsService.deleteBannerSlide(id, req.user.id);
   }
 }
+
+@Controller("admin/email-templates")
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles("admin", "super_admin")
+export class AdminEmailTemplatesController {
+  constructor(private readonly settingsService: SettingsService) {}
+
+  @Get()
+  async list() {
+    return this.settingsService.listEmailTemplates();
+  }
+
+  @Post()
+  async upsert(@Body() body: any) {
+    return this.settingsService.upsertEmailTemplate(body);
+  }
+}

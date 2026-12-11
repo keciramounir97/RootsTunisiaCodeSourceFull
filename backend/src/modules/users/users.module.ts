@@ -5,13 +5,14 @@ import {
     AdminManagementController,
     AdminRolesController,
     MyProfileController,
+    RoleDistributionController,
 } from './users.controller';
 import { ActivityModule } from '../activity/activity.module';
 import { MailerModule } from '../../common/mailer/mailer.module';
 
 @Module({
     imports: [ActivityModule, MailerModule],
-    controllers: [UsersController, AdminManagementController, AdminRolesController, MyProfileController],
+    controllers: [UsersController, AdminManagementController, AdminRolesController, MyProfileController, RoleDistributionController],
     providers: [UsersService],
     exports: [UsersService],
 })

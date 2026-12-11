@@ -16,6 +16,12 @@ import * as path from 'path';
 export class GalleryController {
     constructor(private readonly galleryService: GalleryService) { }
 
+    @Get('gallery/:id/download')
+    @UseGuards(JwtAuthGuard)
+    async downloadPublic(@Param('id', ParseIntPipe) id: number, @Res() res: Response) {
+        return this.streamPublicImage(id, res);
+    }
+
     @Get('gallery')
     async listPublic() {
         return this.galleryService.listPublic();
