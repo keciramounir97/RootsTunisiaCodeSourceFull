@@ -22,6 +22,7 @@ import {
 import AOS from "aos";
 import "aos/dist/aos.css";
 import Toast from "../../components/Toast";
+import { extractAudioDurationSeconds } from "../../utils/mediaUploadOptimizer";
 import { useAuth } from "../components/AuthContext";
 
 interface Audio {
@@ -29,6 +30,7 @@ interface Audio {
   title: string;
   description?: string;
   audioPath?: string;
+  audio_path?: string;
   duration?: number;
   category?: string;
   isPublic?: boolean;
@@ -45,7 +47,7 @@ export default function AdminAudios() {
   const apiRoot = useMemo(() => getApiRoot(), []);
 
   const maxAudioBytes = 50 * 1024 * 1024;
-  const allowedAudioExts = new Set(["mp3", "wav", "m4a", "ogg", "aac"]);
+  const allowedAudioExts = new Set(["mp3", "wav", "m4a", "ogg", "aac", "webm", "flac"]);
 
   const [audios, setAudios] = useState<Audio[]>([]);
   const [loading, setLoading] = useState(true);
@@ -207,7 +209,11 @@ export default function AdminAudios() {
       notify(audioError, "error");
       return;
     }
-    if (selectedFile) formData.append("audio", selectedFile);
+    if (selectedFile) {
+      formData.append("audio", selectedFile);
+      const detectedDuration = await extractAudioDurationSeconds(selectedFile);
+      if (detectedDuration > 0) formData.append("duration", String(detectedDuration));
+    }
     formData.append("title", form.title.trim());
     if (form.description.trim()) formData.append("description", form.description.trim());
     formData.append("category", form.category || "");
@@ -279,7 +285,7 @@ export default function AdminAudios() {
   };
 
   const handlePlayPause = (audio: Audio) => {
-    const url = resolveAudioUrl(audio.audioPath);
+    const url = resolveAudioUrl(audio.audioPath ?? audio.audio_path);
     if (!url) return;
 
     if (playingId === audio.id) {

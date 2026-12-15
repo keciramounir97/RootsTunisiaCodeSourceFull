@@ -1,5 +1,6 @@
 import { Injectable, Inject, NotFoundException, ForbiddenException, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { Gallery } from '../../models/Gallery';
+import { getSelectColumnsWithoutBlobs } from '../../common/utils/db-file.util';
 import { ActivityService } from '../activity/activity.service';
 import { resolveExistingStoredFilePath, resolveStoredFilePath, safeUnlink } from '../../common/utils/file.utils';
 import * as path from 'path';
@@ -15,7 +16,10 @@ export class GalleryService implements OnModuleInit {
         private readonly subscriptionsService: SubscriptionsService,
     ) { }
 
-    async onModuleInit() {
+    onModuleInit() {
+    // Non-blocking background init so HTTP port binds in <300ms on EasyPanel/containers
+    const timer = setImmediate(() => {
+      void (async () => {
         try {
             if (!(await this.knex.schema.hasTable('gallery'))) return;
             if (!(await this.knex.schema.hasColumn('gallery', 'image_data'))) {
@@ -35,7 +39,13 @@ export class GalleryService implements OnModuleInit {
         } catch (err: any) {
             console.warn(`Gallery file-backup init skipped: ${err?.message || err}`);
         }
-    }
+    
+      })().catch((err: any) => {
+        console.warn('[StartupInit] background init warning: ' + (err?.message || err));
+      });
+    });
+    if (typeof (timer as any)?.unref === "function") (timer as any).unref();
+  }
 
     private isTestPlaceholderRow(row: any): boolean {
         const title = String(row?.title || '').trim().toLowerCase();

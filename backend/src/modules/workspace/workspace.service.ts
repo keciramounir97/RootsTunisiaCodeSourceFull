@@ -1,14 +1,63 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import * as path from 'path';
+import * as fs from 'fs';
 import { UPLOADS_DIR } from '../../common/utils/file.utils';
 
 export const ADMIN_UPLOADS_DIR = path.join(UPLOADS_DIR, 'admin');
+if (!fs.existsSync(ADMIN_UPLOADS_DIR)) {
+    fs.mkdirSync(ADMIN_UPLOADS_DIR, { recursive: true });
+}
 
 const TASK_STATUSES = new Set(['todo', 'in_progress', 'done']);
 
 @Injectable()
-export class WorkspaceService {
+export class WorkspaceService implements OnModuleInit {
+    private schemaPromise: Promise<void> | null = null;
+
     constructor(@Inject('KnexConnection') private readonly knex) { }
+
+    onModuleInit() {
+        const timer = setImmediate(() => {
+            void this.ensureSchema().catch((err: any) => {
+                console.warn('[WorkspaceService] background schema check skipped: ' + (err?.message || err));
+            });
+        });
+        if (typeof (timer as any)?.unref === 'function') (timer as any).unref();
+    }
+
+    private ensureSchema(): Promise<void> {
+        if (!this.schemaPromise) {
+            this.schemaPromise = (async () => {
+                if (!(await this.knex.schema.hasTable('admin_notes'))) {
+                    await this.knex.schema.createTable('admin_notes', (t: any) => {
+                        t.increments('id').primary();
+                        t.integer('admin_id').unsigned().nullable().index();
+                        t.string('title', 255).notNullable();
+                        t.text('content').nullable();
+                        t.string('image_url', 512).nullable();
+                        t.timestamp('created_at').defaultTo(this.knex.fn.now());
+                        t.timestamp('updated_at').defaultTo(this.knex.fn.now());
+                    });
+                }
+                if (!(await this.knex.schema.hasTable('admin_tasks'))) {
+                    await this.knex.schema.createTable('admin_tasks', (t: any) => {
+                        t.increments('id').primary();
+                        t.integer('admin_id').unsigned().nullable().index();
+                        t.string('title', 255).notNullable();
+                        t.text('description').nullable();
+                        t.string('status', 32).defaultTo('todo');
+                        t.string('image_url', 512).nullable();
+                        t.timestamp('created_at').defaultTo(this.knex.fn.now());
+                        t.timestamp('updated_at').defaultTo(this.knex.fn.now());
+                    });
+                }
+            })().catch((err) => {
+                this.schemaPromise = null;
+                throw err;
+            });
+        }
+        return this.schemaPromise;
+    }
 
     private now() {
         return new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -23,20 +72,20 @@ export class WorkspaceService {
         return file ? `/uploads/admin/${file.filename}` : undefined;
     }
 
-    private withAuthor(table: string) {
+    private async withAuthor(table: string) {
+        await this.ensureSchema();
         return this.knex(table)
             .leftJoin('users', `${table}.admin_id`, 'users.id')
             .select(`${table}.*`, 'users.email as user_email')
             .orderBy(`${table}.created_at`, 'desc');
     }
 
-    // ----- Admin notes -----
-
     listNotes() {
         return this.withAuthor('admin_notes');
     }
 
     async createNote(adminId: number, data: any, file?: Express.Multer.File) {
+        await this.ensureSchema();
         const title = this.clean(data?.title);
         if (!title) throw new BadRequestException('Title is required');
         const [id] = await this.knex('admin_notes').insert({
@@ -49,6 +98,7 @@ export class WorkspaceService {
     }
 
     async updateNote(id: number, data: any, file?: Express.Multer.File) {
+        await this.ensureSchema();
         const row = await this.knex('admin_notes').where('id', id).first();
         if (!row) throw new NotFoundException('Note not found');
         const patch: Record<string, any> = { updated_at: this.now() };
@@ -61,18 +111,18 @@ export class WorkspaceService {
     }
 
     async deleteNote(id: number) {
+        await this.ensureSchema();
         const deleted = await this.knex('admin_notes').where('id', id).delete();
         if (!deleted) throw new NotFoundException('Note not found');
         return { deleted: true };
     }
-
-    // ----- Admin tasks -----
 
     listTasks() {
         return this.withAuthor('admin_tasks');
     }
 
     async createTask(adminId: number, data: any, file?: Express.Multer.File) {
+        await this.ensureSchema();
         const title = this.clean(data?.title);
         if (!title) throw new BadRequestException('Title is required');
         const status = TASK_STATUSES.has(String(data?.status)) ? String(data.status) : 'todo';
@@ -87,6 +137,7 @@ export class WorkspaceService {
     }
 
     async updateTask(id: number, data: any, file?: Express.Multer.File) {
+        await this.ensureSchema();
         const row = await this.knex('admin_tasks').where('id', id).first();
         if (!row) throw new NotFoundException('Task not found');
         const patch: Record<string, any> = { updated_at: this.now() };
@@ -102,6 +153,7 @@ export class WorkspaceService {
     }
 
     async deleteTask(id: number) {
+        await this.ensureSchema();
         const deleted = await this.knex('admin_tasks').where('id', id).delete();
         if (!deleted) throw new NotFoundException('Task not found');
         return { deleted: true };

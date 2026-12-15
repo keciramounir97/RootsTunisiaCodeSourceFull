@@ -36,13 +36,22 @@ export class DownloadRequestsService implements OnModuleInit {
         private readonly configService: ConfigService,
     ) {}
 
-    async onModuleInit() {
+    onModuleInit() {
+    // Non-blocking background init so HTTP port binds in <300ms on EasyPanel/containers
+    const timer = setImmediate(() => {
+      void (async () => {
         try {
             await this.ensureSchema();
         } catch (err: any) {
             console.warn(`Download requests schema init skipped: ${err?.message || err}`);
         }
-    }
+    
+      })().catch((err: any) => {
+        console.warn('[StartupInit] background init warning: ' + (err?.message || err));
+      });
+    });
+    if (typeof (timer as any)?.unref === "function") (timer as any).unref();
+  }
 
     private async ensureSchema() {
         if (!(await this.knex.schema.hasTable('download_requests'))) {

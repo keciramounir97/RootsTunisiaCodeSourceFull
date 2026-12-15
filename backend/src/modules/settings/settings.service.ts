@@ -85,12 +85,21 @@ export class SettingsService implements OnModuleInit {
     private readonly activityService: ActivityService,
   ) {}
 
-  async onModuleInit() {
+  onModuleInit() {
+    // Non-blocking background init so HTTP port binds in <300ms on EasyPanel/containers
+    const timer = setImmediate(() => {
+      void (async () => {
     try {
       await this.ensureSettingsSchema();
     } catch (err: any) {
       console.warn(`Settings schema init skipped: ${err?.message || err}`);
     }
+  
+      })().catch((err: any) => {
+        console.warn('[StartupInit] background init warning: ' + (err?.message || err));
+      });
+    });
+    if (typeof (timer as any)?.unref === "function") (timer as any).unref();
   }
 
   private async ensureSettingsSchema() {

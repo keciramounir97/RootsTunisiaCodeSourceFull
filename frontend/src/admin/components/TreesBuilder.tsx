@@ -3366,7 +3366,8 @@ export default function TreesBuilder({
         };
 
         // Synchronously run simulation ticks so positions settle immediately before first render
-        for (let i = 0; i < 140; i++) {
+        const layoutTicks = nodes.length > 1000 ? 36 : nodes.length > 250 ? 80 : 140;
+        for (let i = 0; i < layoutTicks; i++) {
           sim.tick();
         }
         sim.stop();
@@ -3544,7 +3545,8 @@ export default function TreesBuilder({
         return;
       }
 
-      applyPeopleUpdate(parsed);
+      if (onFileImported) setPeople(parsed);
+      else applyPeopleUpdate(parsed);
       const is70 = importGedcomFormatRef.current === "7.0";
       notifyPerson(is70 ? t("legacy.gedcom7_imported", "GEDCOM 7.0 imported.") : t("legacy.gedcom_imported", "GEDCOM imported."));
       if (typeof onFileImported === "function") {
@@ -3616,7 +3618,8 @@ export default function TreesBuilder({
         notifyError(t("legacy.gedcom_no_people", "No individuals found in GEDCOM X."));
         return;
       }
-      applyPeopleUpdate(parsed);
+      if (onFileImported) setPeople(parsed);
+      else applyPeopleUpdate(parsed);
       notifyPerson(t("legacy.gedcomx_imported", "GEDCOM X imported."));
       if (typeof onFileImported === "function") {
         try {

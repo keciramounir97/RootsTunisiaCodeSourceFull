@@ -1,12 +1,79 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 
 const TASK_STATUSES = new Set(['todo', 'in_progress', 'done']);
 const TASK_PRIORITIES = new Set(['low', 'medium', 'high']);
 const REMINDER_TYPES = new Set(['birthday', 'event', 'task', 'custom']);
 
 @Injectable()
-export class PersonalService {
+export class PersonalService implements OnModuleInit {
+    private schemaPromise: Promise<void> | null = null;
+
     constructor(@Inject('KnexConnection') private readonly knex) { }
+
+    onModuleInit() {
+        const timer = setImmediate(() => {
+            void this.ensureSchema().catch((err: any) => {
+                console.warn('[PersonalService] background schema check skipped: ' + (err?.message || err));
+            });
+        });
+        if (typeof (timer as any)?.unref === 'function') (timer as any).unref();
+    }
+
+    private ensureSchema(): Promise<void> {
+        if (!this.schemaPromise) {
+            this.schemaPromise = (async () => {
+                if (!(await this.knex.schema.hasTable('user_notes'))) {
+                    await this.knex.schema.createTable('user_notes', (t: any) => {
+                        t.increments('id').primary();
+                        t.integer('user_id').unsigned().notNullable().index();
+                        t.string('title', 255).notNullable();
+                        t.text('content').nullable();
+                        t.timestamp('created_at').defaultTo(this.knex.fn.now());
+                        t.timestamp('updated_at').defaultTo(this.knex.fn.now());
+                    });
+                }
+                if (!(await this.knex.schema.hasTable('user_tasks'))) {
+                    await this.knex.schema.createTable('user_tasks', (t: any) => {
+                        t.increments('id').primary();
+                        t.integer('user_id').unsigned().notNullable().index();
+                        t.string('title', 255).notNullable();
+                        t.text('description').nullable();
+                        t.string('status', 32).defaultTo('todo');
+                        t.string('priority', 32).defaultTo('medium');
+                        t.string('due_date', 64).nullable();
+                        t.timestamp('created_at').defaultTo(this.knex.fn.now());
+                        t.timestamp('updated_at').defaultTo(this.knex.fn.now());
+                    });
+                }
+                if (!(await this.knex.schema.hasTable('user_reminders'))) {
+                    await this.knex.schema.createTable('user_reminders', (t: any) => {
+                        t.increments('id').primary();
+                        t.integer('user_id').unsigned().notNullable().index();
+                        t.string('title', 255).notNullable();
+                        t.string('reminder_date', 64).notNullable();
+                        t.string('reminder_time', 32).nullable();
+                        t.string('type', 32).defaultTo('custom');
+                        t.timestamp('created_at').defaultTo(this.knex.fn.now());
+                        t.timestamp('updated_at').defaultTo(this.knex.fn.now());
+                    });
+                }
+                if (!(await this.knex.schema.hasTable('task_comments'))) {
+                    await this.knex.schema.createTable('task_comments', (t: any) => {
+                        t.increments('id').primary();
+                        t.integer('task_id').unsigned().notNullable().index();
+                        t.integer('user_id').unsigned().notNullable();
+                        t.text('content').notNullable();
+                        t.timestamp('created_at').defaultTo(this.knex.fn.now());
+                        t.timestamp('updated_at').defaultTo(this.knex.fn.now());
+                    });
+                }
+            })().catch((err) => {
+                this.schemaPromise = null;
+                throw err;
+            });
+        }
+        return this.schemaPromise;
+    }
 
     private now() {
         return new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -18,6 +85,7 @@ export class PersonalService {
     }
 
     private async findOwned(table: string, userId: number, id: number) {
+        await this.ensureSchema();
         const row = await this.knex(table).where({ id, user_id: userId }).first();
         if (!row) throw new NotFoundException('Item not found');
         return row;
@@ -25,11 +93,13 @@ export class PersonalService {
 
     // ----- Notes -----
 
-    listNotes(userId: number) {
+    async listNotes(userId: number) {
+        await this.ensureSchema();
         return this.knex('user_notes').where('user_id', userId).orderBy('updated_at', 'desc');
     }
 
     async createNote(userId: number, data: any) {
+        await this.ensureSchema();
         const title = this.clean(data?.title);
         if (!title) throw new BadRequestException('Title is required');
         const [id] = await this.knex('user_notes').insert({
@@ -57,11 +127,13 @@ export class PersonalService {
 
     // ----- Tasks -----
 
-    listTasks(userId: number) {
+    async listTasks(userId: number) {
+        await this.ensureSchema();
         return this.knex('user_tasks').where('user_id', userId).orderBy('created_at', 'asc');
     }
 
     async createTask(userId: number, data: any) {
+        await this.ensureSchema();
         const title = this.clean(data?.title);
         if (!title) throw new BadRequestException('Title is required');
         const status = TASK_STATUSES.has(String(data?.status)) ? String(data.status) : 'todo';
@@ -101,13 +173,15 @@ export class PersonalService {
 
     // ----- Reminders -----
 
-    listReminders(userId: number) {
+    async listReminders(userId: number) {
+        await this.ensureSchema();
         return this.knex('user_reminders')
             .where('user_id', userId)
             .orderBy('reminder_date', 'asc');
     }
 
     async createReminder(userId: number, data: any) {
+        await this.ensureSchema();
         const title = this.clean(data?.title);
         const reminderDate = this.clean(data?.reminder_date);
         if (!title || !reminderDate) {
@@ -143,30 +217,12 @@ export class PersonalService {
 
     // ----- Task comments -----
 
-    private async ensureTaskCommentsTable() {
-        try {
-            const has = await this.knex.schema.hasTable('task_comments');
-            if (!has) {
-                await this.knex.schema.createTable('task_comments', (t: any) => {
-                    t.increments('id').primary();
-                    t.integer('task_id').unsigned().notNullable();
-                    t.integer('user_id').unsigned().notNullable();
-                    t.text('content').notNullable();
-                    t.timestamp('created_at').defaultTo(this.knex.fn.now());
-                    t.timestamp('updated_at').defaultTo(this.knex.fn.now());
-                });
-            }
-        } catch {}
-    }
-
     async getTaskComments(taskId: number, userId: number) {
-        await this.ensureTaskCommentsTable();
         await this.findOwned('user_tasks', userId, taskId);
         return this.knex('task_comments').where('task_id', taskId).orderBy('created_at', 'asc');
     }
 
     async addTaskComment(taskId: number, userId: number, content: string) {
-        await this.ensureTaskCommentsTable();
         await this.findOwned('user_tasks', userId, taskId);
         const cleanContent = this.clean(content);
         if (!cleanContent) throw new BadRequestException('Comment content is required');

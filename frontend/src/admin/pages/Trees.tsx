@@ -52,7 +52,7 @@ import TreesBuilder, {
 import { useAuth } from "../components/AuthContext";
 
 const MAX_GEDCOM_BYTES = 50 * 1024 * 1024;
-const adminTreeCache = new Map<number | string, { raw: string; people: any[] }>();
+
 
 export default function Trees() {
   const { theme } = useThemeStore();
@@ -61,7 +61,12 @@ export default function Trees() {
   const isRtl = dir === "rtl" || locale === "ar";
 
   const isDark = theme === "dark";
-  const isAdmin = user?.role === 1 || user?.role === 3;
+  const isAdmin = (() => {
+    const r = Number(user?.role ?? (user as any)?.role_id ?? (user as any)?.roleId ?? 0);
+    if (r === 1 || r === 3) return true;
+    const s = String(user?.role ?? (user as any)?.roleName ?? "").toLowerCase();
+    return s.includes("admin");
+  })();
 
   const pageBg = isDark ? "bg-[#071827]" : "bg-[#f5f1e8]";
   const text = isDark ? "text-white" : "text-[#162238]";
@@ -75,10 +80,12 @@ export default function Trees() {
   const inputBg = isDark ? "bg-[#0f1f33]" : "bg-white";
   const inputText = isDark ? "text-[#f8f5ef]" : "text-[#162238]";
 
+  const loadVersion = useRef(0);
   const [tab, setTab] = useState("my"); // my | public
   const [q, setQ] = useState("");
   const [myTrees, setMyTrees] = useState<any[]>([]);
   const [publicTrees, setPublicTrees] = useState<any[]>([]);
+  const listVersion = useRef(0);
   const [loadingTrees, setLoadingTrees] = useState(true);
   const [treesError, setTreesError] = useState("");
   const [selectedTree, setSelectedTree] = useState<any>(null);
@@ -118,19 +125,27 @@ export default function Trees() {
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoSavePeopleRef = useRef<any[] | null>(null);
   const autoSaveInFlightRef = useRef(false);
+  const runAutoSaveRef = useRef<() => Promise<void>>(async () => {});
   const peopleDirtyRef = useRef(false);
   const activeTreeIdRef = useRef<number | string | null>(null);
   const saveInProgressRef = useRef(false);
   const deletedTreeIdsRef = useRef<Set<string>>(new Set());
+  const autoFilledFieldsRef = useRef<{ title: boolean; description: boolean; archiveSource: boolean; documentCode: boolean }>({
+    title: false,
+    description: false,
+    archiveSource: false,
+    documentCode: false,
+  });
 
   useEffect(() => {
     activeTreeIdRef.current = selectedTree?.id ?? null;
   }, [selectedTree?.id]);
 
   const refreshLists = useCallback(async ({ notify = false } = {}) => {
+    const request = ++listVersion.current;
     setLoadingTrees(true);
     setTreesError("");
-    setSaveError("");
+    if (notify) setSaveError("");
 
     const mergeById = (list: any[]) => {
       const map = new Map();
@@ -138,16 +153,13 @@ export default function Trees() {
         if (!t) return;
         const idStr = String(t.id);
         if (deletedTreeIdsRef.current.has(idStr)) return;
-        const titleStr = String(t.title || "").trim();
-        const descStr = String(t.description || "").trim();
-        if (titleStr === "111" || descStr === "1111") return;
-        if (/^new\s+family\s+tree$/i.test(titleStr)) return;
-        if (/^arbre\s+(famille\s+)?guagliardo$/i.test(titleStr)) return;
         map.set(idStr, t);
       });
       return Array.from(map.values());
     };
 
+    let refreshedMine: any[] = [];
+    let refreshedPublic: any[] = [];
     let loadError = "";
 
     try {
@@ -161,6 +173,7 @@ export default function Trees() {
         api.get(`/trees?_t=${ts}`, { headers: { "Cache-Control": "no-cache, no-store" } }),
       ]);
 
+      if (request !== listVersion.current) return;
       if (mineRes.status === "fulfilled") {
         const rawMine = mineRes.value?.data;
         const mineList = Array.isArray(rawMine) ? rawMine : Array.isArray(rawMine?.data) ? rawMine.data : [];
@@ -170,6 +183,7 @@ export default function Trees() {
           }),
         );
         setMyTrees(mergeById(liveMine));
+        if (notify) refreshedMine = liveMine;
       }
 
       if (pubRes.status === "fulfilled") {
@@ -177,6 +191,7 @@ export default function Trees() {
         const pubList = Array.isArray(rawPub) ? rawPub : Array.isArray(rawPub?.data) ? rawPub.data : [];
         const livePublic = pubList.map((t: any) => normalizeTree(t, { isPublic: true }));
         setPublicTrees(mergeById(livePublic));
+        if (notify) refreshedPublic = livePublic;
       }
 
       const err =
@@ -193,13 +208,14 @@ export default function Trees() {
       } else if (notify) {
         setSaveSuccess(t("legacy.trees_loaded", "Trees loaded."));
       }
+      if (!err) return { mine: refreshedMine, public: refreshedPublic };
     } finally {
-      setLoadingTrees(false);
+      if (request === listVersion.current) setLoadingTrees(false);
     }
   }, [isAdmin, t]);
 
   useEffect(() => {
-    void refreshLists({ notify: true });
+    void refreshLists();
   }, [refreshLists]);
 
   useEffect(() => {
@@ -237,7 +253,7 @@ export default function Trees() {
         archiveSource: "",
         documentCode: "",
         isPublic: isAdmin,
-        saveToDb: false,
+        saveToDb: true,
       });
       setSelectedScope(null);
       return;
@@ -261,7 +277,7 @@ export default function Trees() {
       autoSaveTimerRef.current = null;
     }
     peopleDirtyRef.current = false;
-  }, [selectedTree?.id, tab]);
+  }, [selectedTree?.id]);
 
   const trees = tab === "public" ? publicTrees : myTrees;
 
@@ -347,26 +363,32 @@ export default function Trees() {
     });
   };
 
-  const openTree = async (tree: any) => {
-    setSelectedScope(tab);
+  const openTree = async (tree: any, scope = tab) => {
+    const version = ++loadVersion.current;
+    setPeople([]);
+    setSaveError("");
+    setSelectedScope(scope);
     setSelectedTree(tree);
     peopleDirtyRef.current = false;
     setGedcomError("");
+    setGedcomCodeDraft("");
+    setUploadedGedcomFile(null);
+    setUploadedGedcomText("");
+    setUploadedFileName("");
 
-    if (adminTreeCache.has(tree.id)) {
-      const cached = adminTreeCache.get(tree.id)!;
-      setPeople(cached.people);
-      peopleDirtyRef.current = false;
-      setSaveSuccess(t("legacy.tree_loaded", "Arbre chargé."));
+    setDrawerMode("form");
+    setSaveFormat(tree.data_format === "gedcomx" ? "gedcomx_xml" : tree.data_format || "gedcom");
+    if (!tree.hasGedcom && !tree.hasGedcomBackup && !tree.people?.length && !tree.people_count && !String(tree.id).startsWith("mock-")) {
+      setPeople([]);
+      setSaveSuccess(t("legacy.tree_loaded", "Tree loaded."));
       setLoadingGedcom(false);
       return;
     }
-
     setLoadingGedcom(true);
 
     try {
       if (String(tree.id).startsWith("mock-")) {
-        const familyName = tree.title.split(" ").pop() || "El-Masry";
+        const familyName = tree.title.split(" ").pop() || "Ben Salah";
         const mockPeople = [
           {
             id: "m1",
@@ -415,7 +437,6 @@ export default function Trees() {
         ];
 
         setPeople(mockPeople);
-        adminTreeCache.set(tree.id, { raw: "", people: mockPeople });
         peopleDirtyRef.current = false;
         setSaveSuccess(t("legacy.tree_loaded", "Arbre chargé."));
         setLoadingGedcom(false);
@@ -424,17 +445,20 @@ export default function Trees() {
 
       const endpoint = isAdmin
         ? `/admin/trees/${tree.id}/gedcom`
-        : tab === "public"
+        : scope === "public"
         ? `/trees/${tree.id}/gedcom`
         : `/my/trees/${tree.id}/gedcom`;
 
+      const cacheBust = `?_t=${Date.now()}`;
+      const noCacheHeaders = { headers: { "Cache-Control": "no-cache, no-store" } };
       let res: any;
       try {
-        res = await api.get(endpoint, { responseType: "text" });
+        res = await api.get(`${endpoint}${cacheBust}`, { responseType: "text", ...noCacheHeaders });
       } catch {
-        res = await api.get(`/trees/${tree.id}/gedcom`, { responseType: "text" });
+        res = await api.get(`/trees/${tree.id}/gedcom${cacheBust}`, { responseType: "text", ...noCacheHeaders });
       }
 
+      if (version !== loadVersion.current) return;
       const raw =
         typeof res?.data === "string"
           ? res.data
@@ -444,18 +468,17 @@ export default function Trees() {
 
       if (!raw || raw.trim() === "" || raw.trim() === "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n0 TRLR") {
         setPeople([]);
-        adminTreeCache.set(tree.id, { raw, people: [] });
       } else {
         const isGedcomX = tree.data_format === "gedcomx" || /^\s*({|<\?xml)/.test(raw);
         const parsed = isGedcomX ? parseGedcomX(raw) : parseGedcom(raw);
         const parsedPeople = Array.isArray(parsed) ? parsed : [];
         setPeople(parsedPeople);
-        adminTreeCache.set(tree.id, { raw, people: parsedPeople });
       }
 
       peopleDirtyRef.current = false;
       setSaveSuccess(t("legacy.tree_loaded", "Arbre chargé."));
     } catch (err: any) {
+      if (version !== loadVersion.current) return;
       setPeople([]);
       const gedcomMessage = getGedcomLoadErrorMessage(
         err?.response?.status,
@@ -469,7 +492,7 @@ export default function Trees() {
       peopleDirtyRef.current = false;
       setSaveError(gedcomMessage);
     } finally {
-      setLoadingGedcom(false);
+      if (version === loadVersion.current) setLoadingGedcom(false);
     }
   };
 
@@ -483,6 +506,7 @@ export default function Trees() {
     isPublic,
     people = [],
     includeFile = true,
+    preferPeople = false,
   }: any) => {
     const safeTitle = String(title || "").trim();
     if (!safeTitle) throw new Error(t("legacy.tree_title_required", "Title is required"));
@@ -501,30 +525,23 @@ export default function Trees() {
     if (documentValue) fd.append("documentCode", documentValue);
 
     fd.append("isPublic", String(!!isPublic));
+    fd.append("is_public", String(!!isPublic));
 
     if (includeFile) {
-      if (uploadedGedcomFile) {
+      if (!preferPeople && uploadedGedcomFile) {
         fd.append("file", uploadedGedcomFile);
-        if (uploadedGedcomText) {
-          fd.append("gedcomText", uploadedGedcomText);
-          fd.append("gedcom_text", uploadedGedcomText);
-        }
-      } else if (uploadedGedcomText && uploadedGedcomText.trim().length > 10) {
+      } else if (!preferPeople && uploadedGedcomText && uploadedGedcomText.trim().length > 10) {
         const ext = saveFormat === "gedcomx_json" ? "json" : saveFormat.startsWith("gedcomx") ? "xml" : "ged";
         const mime = ext === "json" ? "application/json" : ext === "xml" ? "application/xml" : "text/plain";
         const blob = new Blob([uploadedGedcomText], { type: mime });
         const file = new File([blob], `${safeTitle}.${ext}`, { type: mime });
         fd.append("file", file);
-        fd.append("gedcomText", uploadedGedcomText);
-        fd.append("gedcom_text", uploadedGedcomText);
-      } else if (gedcomCodeDraft && gedcomCodeDraft.trim().length > 10) {
+      } else if (!preferPeople && drawerMode === "code" && gedcomCodeDraft && gedcomCodeDraft.trim().length > 10) {
         const ext = saveFormat === "gedcomx_json" ? "json" : saveFormat.startsWith("gedcomx") ? "xml" : "ged";
         const mime = ext === "json" ? "application/json" : ext === "xml" ? "application/xml" : "text/plain";
         const blob = new Blob([gedcomCodeDraft], { type: mime });
         const file = new File([blob], `${safeTitle}.${ext}`, { type: mime });
         fd.append("file", file);
-        fd.append("gedcomText", gedcomCodeDraft);
-        fd.append("gedcom_text", gedcomCodeDraft);
       } else {
         const safePeople = Array.isArray(people) ? people : [];
         let content = "";
@@ -571,8 +588,6 @@ export default function Trees() {
         } else {
           fd.append("file", blob, fileName);
         }
-        fd.append("gedcomText", content);
-        fd.append("gedcom_text", content);
       }
       if (saveFormat === "gedcom7") {
         fd.append("dataFormat", "gedcom7");
@@ -588,8 +603,6 @@ export default function Trees() {
 
     const targetId = treeId || activeTreeIdRef.current;
     if (targetId && !String(targetId).startsWith("mock-")) {
-      adminTreeCache.delete(targetId);
-      adminTreeCache.delete(Number(targetId));
       const res = isAdmin
         ? await api.put(`/admin/trees/${targetId}`, fd)
         : await api.put(`/my/trees/${targetId}`, fd);
@@ -612,6 +625,7 @@ export default function Trees() {
     if (newId) {
       activeTreeIdRef.current = newId;
     }
+    if (!newId) throw new Error(t("legacy.save_failed", "Save failed"));
     return newId;
   };
 
@@ -653,24 +667,81 @@ export default function Trees() {
   };
 
   const extractGedcomMetadata = (text: string) => {
-    let title = "";
+    const cleanedText = String(text || "").replace(/^\uFEFF/, "").trim();
+    if (!cleanedText) return { title: "", description: "", source: "", docCode: "" };
+
+    // GEDCOM X JSON support
+    if (cleanedText.startsWith("{")) {
+      try {
+        const data = JSON.parse(cleanedText);
+        let title =
+          data?.sourceDescriptions?.[0]?.titles?.[0]?.value ||
+          data?.title ||
+          "";
+        if (!title && Array.isArray(data?.persons) && data.persons.length > 0) {
+          const p0 = data.persons[0];
+          const fullName =
+            p0?.names?.[0]?.nameForms?.[0]?.fullText ||
+            p0?.display?.name ||
+            "";
+          if (fullName && fullName.toLowerCase() !== "unknown") {
+            title = `${t("legacy.family_tree_prefix", "Arbre Famille")} ${String(fullName).trim()}`;
+          }
+        }
+        const description = String(
+          data?.description ||
+          data?.attribution?.changeMessage ||
+          data?.sourceDescriptions?.[0]?.notes?.[0]?.text ||
+          ""
+        ).trim();
+        const source = String(
+          data?.sourceDescriptions?.[0]?.citations?.[0]?.value ||
+          data?.attribution?.contributor?.resource ||
+          ""
+        ).trim();
+        const docCode = String(data?.id || data?.sourceDescriptions?.[0]?.id || "").trim();
+        return { title: String(title || "").trim(), description, source, docCode };
+      } catch {
+        // fall through to text/XML checks
+      }
+    }
+
+    // GEDCOM X XML support
+    if (cleanedText.startsWith("<")) {
+      const titleTag = cleanedText.match(/<(?:[\w-]+:)?title[^>]*>([^<]+)<\//i)?.[1]?.trim() || "";
+      const firstFullText = cleanedText.match(/<(?:[\w-]+:)?fullText[^>]*>([^<]+)<\//i)?.[1]?.trim() || "";
+      const descTag = cleanedText.match(/<(?:[\w-]+:)?(?:description|changeMessage)[^>]*>([^<]+)<\//i)?.[1]?.trim() || "";
+      const citationTag = cleanedText.match(/<(?:[\w-]+:)?value[^>]*>([^<]+)<\//i)?.[1]?.trim() || "";
+      const title =
+        titleTag ||
+        (firstFullText && firstFullText.toLowerCase() !== "unknown"
+          ? `${t("legacy.family_tree_prefix", "Arbre Famille")} ${firstFullText}`
+          : "");
+      return { title, description: descTag, source: citationTag, docCode: "" };
+    }
+
+    // Standard GEDCOM 5.5.1 / 7.0 support
+    const header = cleanedText.split(/^0[ \t]+(?!HEAD\b)/im, 1)[0];
+    let title = header.match(/^1[ \t]+TITL[ \t]+(.+)$/im)?.[1]?.trim() || "";
     let description = "";
     let source = "";
     let docCode = "";
-    const lines = String(text || "").split(/\r?\n/);
+    const lines = cleanedText.split(/\r?\n/);
+    let individual = false;
     for (const l of lines) {
       const line = l.trim();
       if (!line) continue;
-      if (line.startsWith("1 SOUR ") && !source) {
+      if (line.startsWith("0 ")) individual = /^0\s+@\S+@\s+INDI\b/i.test(line);
+      if (!individual && line.startsWith("1 SOUR ") && !source) {
         source = line.replace(/^1 SOUR\s+/, "").trim();
       }
-      if (line.startsWith("1 NOTE ") && !description) {
+      if (!individual && line.startsWith("1 NOTE ") && !description) {
         description = line.replace(/^1 NOTE\s+/, "").trim();
       }
       if (line.startsWith("1 REFN ") && !docCode) {
         docCode = line.replace(/^1 REFN\s+/, "").trim();
       }
-      if ((line.startsWith("1 NAME ") || line.startsWith("2 NAME ")) && !title) {
+      if (individual && (line.startsWith("1 NAME ") || line.startsWith("2 NAME ")) && !title) {
         const rawName = line.replace(/^[12] NAME\s+/, "").replace(/\//g, "").trim();
         if (rawName && rawName.toLowerCase() !== "unknown") {
           title = `${t("legacy.family_tree_prefix", "Arbre Famille")} ${rawName}`;
@@ -682,6 +753,7 @@ export default function Trees() {
 
   const handleUploadedGedcomFile = async (file: File) => {
     if (!file) return;
+    if (file.size > MAX_GEDCOM_BYTES) return setSaveError(t("legacy.file_too_large", "File is too large (max 50MB)."));
     try {
       const text = await file.text();
       const trimmed = text.trim();
@@ -719,15 +791,6 @@ export default function Trees() {
         setSaveFormat("gedcom");
       }
 
-      const meta = extractGedcomMetadata(text);
-      setTreeForm((prev) => ({
-        ...prev,
-        title: prev.title.trim() ? prev.title : (meta.title || file.name.replace(/\.[^/.]+$/, "")),
-        description: prev.description.trim() ? prev.description : (meta.description || ""),
-        archiveSource: prev.archiveSource.trim() ? prev.archiveSource : (meta.source || ""),
-        documentCode: prev.documentCode.trim() ? prev.documentCode : (meta.docCode || ""),
-      }));
-
       setSaveSuccess(
         `${t("legacy.gedcom_imported", "GEDCOM importé avec succès")} : ${file.name} (${parsed.length} ${t("legacy.individuals_detected", "individus")})`
       );
@@ -742,14 +805,10 @@ export default function Trees() {
     setUploadedGedcomText(text);
     setUploadedFileName(file.name);
     setGedcomCodeDraft(text);
-    const meta = extractGedcomMetadata(text);
+    setSaveFormat(/\.json$/i.test(file.name) ? "gedcomx_json" :
+      /\.(xml|gedx)$/i.test(file.name) ? "gedcomx_xml" : /VERS\s+7\.0/i.test(text) ? "gedcom7" : "gedcom");
     setTreeForm((prev) => ({
       ...prev,
-      title: prev.title.trim() ? prev.title : (meta.title || file.name.replace(/\.[^/.]+$/, "")),
-      description: prev.description.trim() ? prev.description : (meta.description || ""),
-      archiveSource: prev.archiveSource.trim() ? prev.archiveSource : (meta.source || ""),
-      documentCode: prev.documentCode.trim() ? prev.documentCode : (meta.docCode || ""),
-      isPublic: true,
       saveToDb: true,
     }));
     setTreeFormDrawerOpen(true);
@@ -805,9 +864,10 @@ export default function Trees() {
         isPublic: nextIsPublic,
         people: pending,
         includeFile: true,
+        preferPeople: true,
       });
 
-      if (treeId) {
+      if (treeId && String(activeTreeIdRef.current) === String(targetTreeId)) {
         activeTreeIdRef.current = treeId;
         const updatedTreeObj = {
           id: treeId,
@@ -822,19 +882,43 @@ export default function Trees() {
         };
 
         applyTreeUpdate(updatedTreeObj);
-        setAutoSaveNotice(t("legacy.auto_saved", "Auto-sauvegardé."));
-        peopleDirtyRef.current = false;
-        autoSavePeopleRef.current = null;
+        if (autoSavePeopleRef.current === pending) {
+          setAutoSaveNotice(t("legacy.auto_saved", "Auto-sauvegardé."));
+          peopleDirtyRef.current = false;
+          autoSavePeopleRef.current = null;
+        }
       }
     } catch (err) {
       console.warn("Auto-save note:", err);
+      setSaveError(getApiErrorMessage(err, t("legacy.save_failed", "Auto-save failed")));
     } finally {
       autoSaveInFlightRef.current = false;
       setAutoSaving(false);
+      // An edit's debounce may expire while this request is running. Only
+      // acknowledge the snapshot we sent, then drain newer edits for this tree.
+      if (String(activeTreeIdRef.current) === String(targetTreeId) &&
+          autoSavePeopleRef.current && autoSavePeopleRef.current !== pending) {
+        if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = setTimeout(() => void runAutoSaveRef.current(), 600);
+      }
     }
   };
+  runAutoSaveRef.current = runAutoSave;
+
+  const handleCanvasPeopleChange = useCallback((updater: any) => {
+    setUploadedGedcomFile(null);
+    setUploadedGedcomText("");
+    setUploadedFileName("");
+    setGedcomCodeDraft("");
+    setPeople(updater);
+  }, []);
 
   const scheduleAutoSave = (nextPeople: any[]) => {
+    // Visual edits become the source of truth — clear any stale uploaded file / code draft
+    setUploadedGedcomFile(null);
+    setUploadedGedcomText("");
+    setUploadedFileName("");
+    setGedcomCodeDraft("");
     // Only schedule auto-save if editing an existing tree in the database
     const targetTreeId = activeTreeIdRef.current || selectedTree?.id;
     if (!targetTreeId || String(targetTreeId).startsWith("mock-")) {
@@ -844,11 +928,14 @@ export default function Trees() {
     autoSavePeopleRef.current = nextPeople;
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     autoSaveTimerRef.current = setTimeout(() => {
-      void runAutoSave();
+      void runAutoSaveRef.current();
     }, 600);
   };
 
   const clearCanvas = () => {
+    loadVersion.current++;
+    setLoadingGedcom(false);
+    autoSavePeopleRef.current = null;
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
       autoSaveTimerRef.current = null;
@@ -864,49 +951,41 @@ export default function Trees() {
     setUploadedGedcomFile(null);
     setUploadedGedcomText("");
     setUploadedFileName("");
+    autoFilledFieldsRef.current = { title: false, description: false, archiveSource: false, documentCode: false };
     peopleDirtyRef.current = false;
   };
 
+  const detachUploadedGedcomFile = () => {
+    setUploadedGedcomFile(null);
+    setUploadedGedcomText("");
+    setUploadedFileName("");
+    setGedcomCodeDraft("");
+    if (!selectedTree) {
+      setPeople([]);
+    }
+    setSaveError("");
+    setSaveSuccess(t("legacy.file_removed", "Fichier GEDCOM retiré."));
+  };
+
   const openNewTreeForm = () => {
-    activeTreeIdRef.current = null;
-    setSelectedTree(null);
-    setSelectedScope(null);
+    // Starting a new tree must never copy the open tree's people or file.
+    if (selectedTree) clearCanvas();
+    setDrawerMode("form");
     setSaveError("");
     setSaveSuccess("");
-    if (people.length === 0 && !uploadedGedcomFile && !uploadedGedcomText) {
-      setTreeForm({
-        title: "",
-        description: "",
-        category: "",
-        archiveSource: "",
-        documentCode: "",
-        isPublic: true,
-        saveToDb: true,
-      });
-      setUploadedGedcomFile(null);
-      setUploadedGedcomText("");
-      setUploadedFileName("");
-      setGedcomCodeDraft("");
+    if (selectedTree || (!people.length && !uploadedGedcomFile)) {
+      setTreeForm({ title: "", description: "", category: "", archiveSource: "",
+        documentCode: "", isPublic: isAdmin, saveToDb: true });
+      setSaveFormat("gedcom");
     } else {
-      const meta = (uploadedGedcomText || gedcomCodeDraft)
-        ? extractGedcomMetadata(uploadedGedcomText || gedcomCodeDraft)
-        : { title: "", description: "", source: "", docCode: "" };
-      setTreeForm((prev) => ({
-        ...prev,
-        title: prev.title.trim() ? prev.title : (meta.title || (uploadedFileName ? uploadedFileName.replace(/\.[^/.]+$/, "") : "")),
-        description: prev.description.trim() ? prev.description : (meta.description || ""),
-        archiveSource: prev.archiveSource.trim() ? prev.archiveSource : (meta.source || ""),
-        documentCode: prev.documentCode.trim() ? prev.documentCode : (meta.docCode || ""),
-        isPublic: true,
-        saveToDb: true,
-      }));
+      setTreeForm(prev => ({ ...prev, saveToDb: true }));
     }
     setTreeFormDrawerOpen(true);
     setTreesListDrawerOpen(false);
   };
 
   const saveCurrentAsTree = async () => {
-    if (saveInProgressRef.current || saving) {
+    if (saveInProgressRef.current || saving || autoSaveInFlightRef.current) {
       console.warn("Save already in flight, ignoring duplicate click.");
       return;
     }
@@ -927,19 +1006,12 @@ export default function Trees() {
       const hasUploadedFile = !!uploadedGedcomFile || (!!uploadedGedcomText && uploadedGedcomText.trim().length > 10);
       const hasPeople = people.length > 0;
 
-      if (!isUpdateMode && !hasUploadedFile && !hasPeople && !gedcomCodeDraft.trim()) {
-        setSaveError(
-          t(
-            "legacy.tree_requires_gedcom_or_people",
-            "Veuillez charger un fichier GEDCOM ou ajouter des personnes avant d'enregistrer l'arbre."
-          )
-        );
+      let title = String(treeForm.title || "").trim();
+      if (!title && isUpdateMode && selectedTree?.title) title = String(selectedTree.title).trim();
+      if (!title) {
+        setSaveError(t("legacy.tree_title_required", "Title is required"));
         return;
       }
-
-      let title = String(treeForm.title || "").trim();
-      if (!title && selectedTree?.title) title = String(selectedTree.title).trim();
-      if (!title) title = t("default_tree_name", "شجرة العائلة والنسب");
 
       if (!treeForm.saveToDb) {
         setTreeForm((prev) => ({ ...prev, saveToDb: true }));
@@ -947,8 +1019,9 @@ export default function Trees() {
 
       const description = String(treeForm.description || "");
       const isPublic = !!treeForm.isPublic;
-      const includeFile = hasUploadedFile || hasPeople || Boolean(gedcomCodeDraft.trim()) || isUpdateMode;
-      const nextHasGedcom = hasUploadedFile || hasPeople;
+      const includeFile = hasUploadedFile || (drawerMode === "code" && !!gedcomCodeDraft.trim())
+        || (hasPeople && (!isUpdateMode || peopleDirtyRef.current));
+      const nextHasGedcom = includeFile || !!selectedTree?.hasGedcom || !!selectedTree?.hasGedcomBackup;
 
       const treeId = await submitTree({
         treeId: currentTargetId,
@@ -996,6 +1069,7 @@ export default function Trees() {
         setUploadedGedcomFile(null);
         setUploadedGedcomText("");
         setUploadedFileName("");
+        setGedcomCodeDraft("");
         setTreeFormDrawerOpen(false);
       }
       await refreshLists();
@@ -1024,8 +1098,6 @@ export default function Trees() {
 
     const deletedId = String(tree.id);
     deletedTreeIdsRef.current.add(deletedId);
-    adminTreeCache.delete(deletedId);
-    adminTreeCache.delete(Number(deletedId));
 
     // Immediate optimistic removal from both states
     setMyTrees((prev) => prev.filter((t) => String(t.id) !== deletedId));
@@ -1045,12 +1117,11 @@ export default function Trees() {
       setSaveSuccess(t("legacy.tree_deleted", "Arbre généalogique supprimé avec succès."));
     } catch (err: any) {
       if (err?.response?.status !== 404) {
+        deletedTreeIdsRef.current.delete(deletedId);
         setSaveError(getApiErrorMessage(err, t("legacy.delete_failed", "Échec de la suppression")));
       }
     } finally {
       await refreshLists();
-      setMyTrees((prev) => prev.filter((t) => String(t.id) !== deletedId));
-      setPublicTrees((prev) => prev.filter((t) => String(t.id) !== deletedId));
     }
   };
 
@@ -1089,34 +1160,48 @@ export default function Trees() {
       setSaveSuccess(t("legacy.tree_deleted", "Arbre généalogique supprimé avec succès."));
     } catch (err: any) {
       if (err?.response?.status !== 404) {
+        deletedTreeIdsRef.current.delete(deletedId);
         setSaveError(getApiErrorMessage(err, t("legacy.delete_failed", "Échec de la suppression")));
       }
     } finally {
       setDeletingTree(false);
       await refreshLists();
-      setMyTrees((prev) => prev.filter((t) => String(t.id) !== deletedId));
-      setPublicTrees((prev) => prev.filter((t) => String(t.id) !== deletedId));
     }
   };
+
+  useEffect(() => {
+    const protectChanges = (event: Event) => {
+      if (treeFormDrawerOpen || peopleDirtyRef.current || saving || autoSaving || (!selectedTree && people.length)) event.preventDefault();
+    };
+    window.addEventListener("roots:before-update", protectChanges);
+    return () => window.removeEventListener("roots:before-update", protectChanges);
+  }, [treeFormDrawerOpen, saving, autoSaving, selectedTree, people]);
 
   const saveToast = saveError || saveSuccess;
   const saveToastTone = saveError ? "error" : "success";
 
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className={`p-4 min-h-screen ${pageBg} ${text} heritage-page-root relative text-start`}>
-      <Toast message={saveToast} tone={saveToastTone} />
+      <Toast
+        message={saveToast}
+        tone={saveToastTone}
+        onClose={() => {
+          setSaveError("");
+          setSaveSuccess("");
+        }}
+      />
 
       {/* TOP HEADER / ACTION BAR */}
       <div
-        className={`rounded-xl p-5 mb-5 border ${border} bg-gradient-to-r from-[#0f2742]/15 to-[#24766f]/15 heritage-panel heritage-panel--accent shadow-md`}
+        className={`rounded-xl p-5 mb-5 border ${border} bg-gradient-to-r from-[var(--primary)]/10 to-[var(--gold)]/15 heritage-panel heritage-panel--accent shadow-md`}
       >
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-[#24766f]/20 border border-[#24766f]/30">
-              <Network className="w-6 h-6 text-[#0d9488]" />
+            <div className="p-3 rounded-xl bg-[var(--gold)]/15 border border-[var(--gold)]/30">
+              <Network className="w-6 h-6 text-[var(--gold)]" />
             </div>
             <div>
-              <h3 className="text-2xl font-bold font-cinzel text-[#0c4a6e] dark:text-[#0d9488]">
+              <h3 className="text-2xl font-bold font-cinzel text-[var(--primary)] dark:text-[var(--gold)]">
                 {t("legacy.trees_builder", "Family Tree Builder")}
               </h3>
               <p className="opacity-75 text-xs sm:text-sm">
@@ -1162,10 +1247,10 @@ export default function Trees() {
             <button
               type="button"
               onClick={openNewTreeForm}
-              className="interactive-btn btn-neu px-4 py-2.5 text-xs font-bold inline-flex items-center gap-2 border border-[#0d9488]/50 bg-[#0d9488]/10 text-[#0d9488] dark:text-[#5eead4] hover:bg-[#0d9488]/20 transition-all shadow-sm"
+              className="interactive-btn btn-neu px-4 py-2.5 text-xs font-bold inline-flex items-center gap-2 border border-[var(--gold)]/50 bg-[var(--gold)]/10 text-[var(--primary)] dark:text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all shadow-sm"
               title={t("legacy.add_tree", "Add Tree")}
             >
-              <Plus className="w-4 h-4 text-[#0d9488] dark:text-[#5eead4]" />
+              <Plus className="w-4 h-4 text-[var(--primary)] dark:text-[var(--gold)]" />
               <span>{t("legacy.add_tree", "Add Tree")}</span>
             </button>
 
@@ -1196,10 +1281,23 @@ export default function Trees() {
             <button
               type="button"
               className={`px-4 py-2.5 rounded-lg border ${border} hover:bg-stone-500/10 inline-flex items-center gap-2 text-xs font-semibold transition`}
-              onClick={() => void refreshLists({ notify: true })}
-              disabled={loadingTrees}
+              onClick={() => {
+                if (peopleDirtyRef.current || (people.length && !selectedTree)) {
+                  setSaveError(locale === "fr" ? "Enregistrez vos modifications avant de recharger." : locale === "ar" ? "\u0627\u062d\u0641\u0638 \u0627\u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a" : "Save your changes before refreshing.");
+                  return;
+                }
+                void refreshLists({ notify: true }).then(lists => {
+                  if (!lists || !selectedTree || peopleDirtyRef.current ||
+                      String(activeTreeIdRef.current) !== String(selectedTree.id)) return;
+                  const rows = selectedScope === "public" ? lists.public : lists.mine;
+                  const fresh = rows.find(row => String(row.id) === String(selectedTree.id));
+                  if (fresh) void openTree(fresh, selectedScope);
+                  else clearCanvas();
+                });
+              }}
+              disabled={loadingTrees || saving || autoSaving || loadingGedcom}
             >
-              <RefreshCcw className="w-4 h-4 text-[#0d9488]" />
+              <RefreshCcw className={`w-4 h-4 text-[var(--gold)] ${loadingTrees || loadingGedcom ? "animate-spin" : ""}`} />
               {t("legacy.refresh", "Refresh")}
             </button>
           </div>
@@ -1219,13 +1317,13 @@ export default function Trees() {
 
       {/* FULL WIDTH TREE BUILDER CANVAS */}
       <div className={`rounded-2xl border ${border} ${card} p-5 shadow-xl heritage-panel relative w-full`}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#0d9488]/20 pb-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gold)]/25 pb-3">
           <div>
-            <div className={`text-xl font-bold font-cinzel flex items-center gap-2 ${isDark ? "text-[#0d9488]" : "text-[#0c4a6e]"}`}>
+            <div className={`text-xl font-bold font-cinzel flex items-center gap-2 ${isDark ? "text-[var(--gold)]" : "text-[#0c4a6e]"}`}>
               <span>{selectedTree ? selectedTree.title : t("legacy.canvas", "Family Tree Canvas")}</span>
               {selectedTree && (
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                  canUpdateSelected ? "border-[#0d9488]/30 bg-[#0d9488]/10 text-[#0d9488]" : "border-amber-500/30 bg-amber-500/10 text-amber-500"
+                  canUpdateSelected ? "border-[var(--gold)]/30 bg-[var(--gold)]/10 text-[var(--gold)]" : "border-amber-500/30 bg-amber-500/10 text-amber-500"
                 }`}>
                   {canUpdateSelected ? t("legacy.my_tree_badge", "Your Tree") : t("legacy.read_only_badge", "Read-Only Public Tree")}
                 </span>
@@ -1269,7 +1367,7 @@ export default function Trees() {
         >
           <TreesBuilder
             people={people}
-            setPeople={setPeople}
+            setPeople={handleCanvasPeopleChange}
             onFileImported={handleToolbarFileImported}
             dataFormat={
               selectedTree?.data_format === "gedcomx"
@@ -1279,7 +1377,7 @@ export default function Trees() {
                   : "gedcom"
             }
             onAutoSave={scheduleAutoSave}
-            readOnly={builderReadOnly}
+            readOnly={builderReadOnly || loadingGedcom || saving}
           />
         </ErrorBoundary>
       </div>
@@ -1298,8 +1396,8 @@ export default function Trees() {
             {/* HEADER */}
             <div className={`flex shrink-0 items-center justify-between border-b ${border} px-6 py-4 ${isDark ? "bg-[#071827]" : "bg-[#f8f5ef]"}`}>
               <div className="flex items-center gap-2">
-                <FolderGit2 className="w-5 h-5 text-[#0d9488]" />
-                <h3 className="font-cinzel font-bold text-lg text-[#0c4a6e] dark:text-[#0d9488]">
+                <FolderGit2 className="w-5 h-5 text-[var(--gold)]" />
+                <h3 className="font-cinzel font-bold text-lg text-[var(--primary)] dark:text-[var(--gold)]">
                   {t("legacy.see_my_trees", "See My Trees")}
                 </h3>
               </div>
@@ -1322,7 +1420,7 @@ export default function Trees() {
                   type="button"
                   className={`py-2.5 px-3 rounded-lg border text-xs font-bold transition ${
                     tab === "my"
-                      ? "bg-[#0d9488] text-white border-[#0d9488] shadow-md"
+                      ? "bg-[var(--primary)] text-white border-[var(--gold)] shadow-md"
                       : `${border} ${hoverRow} opacity-80`
                   }`}
                   onClick={() => setTab("my")}
@@ -1334,7 +1432,7 @@ export default function Trees() {
                   type="button"
                   className={`py-2.5 px-3 rounded-lg border text-xs font-bold transition ${
                     tab === "public"
-                      ? "bg-[#0d9488] text-white border-[#0d9488] shadow-md"
+                      ? "bg-[var(--primary)] text-white border-[var(--gold)] shadow-md"
                       : `${border} ${hoverRow} opacity-80`
                   }`}
                   onClick={() => setTab("public")}
@@ -1378,13 +1476,13 @@ export default function Trees() {
                           void openTree(tree);
                           setTreesListDrawerOpen(false);
                         }}
-                        className={`p-4 rounded-xl border ${border} ${card} shadow-sm hover:border-[#0d9488]/50 transition-all cursor-pointer ${
-                          active ? "ring-2 ring-[#0d9488] bg-[#0d9488]/10" : hoverRow
+                        className={`p-4 rounded-xl border ${border} ${card} shadow-sm hover:border-[var(--gold)]/50 transition-all cursor-pointer ${
+                          active ? "ring-2 ring-[#0d9488] bg-[var(--gold)]/10" : hoverRow
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2 mb-2">
                           <div className="min-w-0">
-                            <h4 className="font-bold text-sm truncate text-[#0c4a6e] dark:text-[#0d9488]">
+                            <h4 className="font-bold text-sm truncate text-[var(--primary)] dark:text-[var(--gold)]">
                               {tree.title}
                             </h4>
                             <p className="text-[11px] opacity-70">
@@ -1392,7 +1490,7 @@ export default function Trees() {
                             </p>
                           </div>
                           <div className="flex flex-col items-end gap-1">
-                            <span className="text-[9px] font-bold px-2 py-0.5 rounded-full border border-[#0d9488]/30 bg-[#0d9488]/10 text-[#0d9488]">
+                            <span className="text-[9px] font-bold px-2 py-0.5 rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/10 text-[var(--gold)]">
                               {tree.isPublic ? t("legacy.public", "Public") : t("legacy.private", "Private")}
                             </span>
                             {!isTreeOwned && (
@@ -1409,7 +1507,7 @@ export default function Trees() {
                           </p>
                         )}
 
-                        <div className="flex items-center justify-between pt-2.5 border-t border-[#0d9488]/15 text-[11px]">
+                        <div className="flex items-center justify-between pt-2.5 border-t border-[var(--gold)]/15 text-[11px]">
                           <span className="opacity-70">
                             {tree.hasGedcom ? t("legacy.has_file", "GEDCOM Available") : t("legacy.no_file", "No File")}
                           </span>
@@ -1422,7 +1520,7 @@ export default function Trees() {
                                 void openTree(tree);
                                 setTreesListDrawerOpen(false);
                               }}
-                              className="px-3 py-1 rounded bg-[#0d9488]/15 hover:bg-[#0d9488]/25 text-[#0d9488] font-bold text-[11px] transition inline-flex items-center gap-1"
+                              className="px-3 py-1 rounded bg-[#0d9488]/15 hover:bg-[#0d9488]/25 text-[var(--gold)] font-bold text-[11px] transition inline-flex items-center gap-1"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               {t("legacy.view_tree", "Select & View")}
@@ -1479,9 +1577,9 @@ export default function Trees() {
             onClick={(e) => e.stopPropagation()}
           >
             {/* DRAWER HEADER WITH MODE SWITCHER */}
-            <div className={`p-5 border-b ${border} flex flex-col gap-3 bg-[#0d9488]/10`}>
+            <div className={`p-5 border-b ${border} flex flex-col gap-3 bg-[var(--gold)]/10`}>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[#0c4a6e] dark:text-[#0d9488] font-bold">
+                <div className="flex items-center gap-2 text-[var(--primary)] dark:text-[var(--gold)] font-bold">
                   {selectedTree ? <FileEdit className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
                   <span className="text-sm">
                     {canUpdateSelected && selectedTree
@@ -1501,14 +1599,14 @@ export default function Trees() {
               </div>
 
               {/* TABS: FORMULAIRE vs CODE GEDCOM DIRECT */}
-              <div className="flex items-center p-1 rounded-lg bg-black/10 dark:bg-white/5 border border-[#0d9488]/20 text-xs">
+              <div className="flex items-center p-1 rounded-lg bg-black/10 dark:bg-white/5 border border-[var(--gold)]/25 text-xs">
                 <button
                   type="button"
                   onClick={() => setDrawerMode("form")}
                   className={`flex-1 py-1.5 px-3 rounded-md font-bold transition-all text-center ${
                     drawerMode === "form"
-                      ? "bg-[#0d9488] text-white shadow-sm"
-                      : "text-stone-500 hover:text-[#0d9488]"
+                      ? "bg-[var(--primary)] text-white shadow-sm"
+                      : "text-stone-500 hover:text-[var(--gold)]"
                   }`}
                 >
                   {t("legacy.form_mode", "1. Formulaire")}
@@ -1517,14 +1615,14 @@ export default function Trees() {
                   type="button"
                   onClick={() => {
                     setDrawerMode("code");
-                    if (!gedcomCodeDraft && people.length > 0) {
+                    if (people.length > 0) {
                       setGedcomCodeDraft(buildGedcom(people, locale, t));
                     }
                   }}
                   className={`flex-1 py-1.5 px-3 rounded-md font-bold transition-all text-center ${
                     drawerMode === "code"
-                      ? "bg-[#0d9488] text-white shadow-sm"
-                      : "text-stone-500 hover:text-[#0d9488]"
+                      ? "bg-[var(--primary)] text-white shadow-sm"
+                      : "text-stone-500 hover:text-[var(--gold)]"
                   }`}
                 >
                   {t("legacy.code_mode", "2. Code GEDCOM Direct")}
@@ -1547,7 +1645,7 @@ export default function Trees() {
                   <button
                     type="button"
                     onClick={openNewTreeForm}
-                    className="mt-2 px-3 py-1.5 rounded-lg bg-[#0d9488] text-white text-xs font-bold hover:bg-[#0d9488]/90 transition"
+                    className="mt-2 px-3 py-1.5 rounded-lg bg-[var(--primary)] text-white text-xs font-bold hover:bg-[var(--primary)]/90 transition"
                   >
                     + {t("legacy.create_your_own_tree", "Create Your Own Tree")}
                   </button>
@@ -1556,7 +1654,7 @@ export default function Trees() {
                 /* DIRECT GEDCOM CODE EDITOR TAB */
                 <div className="space-y-4">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#0c4a6e] dark:text-[#0d9488]">
+                    <span className="font-bold text-[var(--primary)] dark:text-[var(--gold)]">
                       {t("legacy.gedcom_code_editor", "Éditeur de Code GEDCOM (5.5.1 / 7.0 / GEDCOM X)")}
                     </span>
                     <span className="text-[11px] opacity-75">
@@ -1575,16 +1673,6 @@ export default function Trees() {
                           if (Array.isArray(parsed) && parsed.length > 0) {
                             setPeople(parsed);
                             if (isX && saveFormat === "gedcom") setSaveFormat("gedcomx_json");
-                            const meta = extractGedcomMetadata(code);
-                            if (meta.title && !treeForm.title) {
-                              setTreeForm((s) => ({ ...s, title: meta.title }));
-                            }
-                            if (meta.source && !treeForm.archiveSource) {
-                              setTreeForm((s) => ({ ...s, archiveSource: meta.source }));
-                            }
-                            if (meta.description && !treeForm.description) {
-                              setTreeForm((s) => ({ ...s, description: meta.description }));
-                            }
                             scheduleAutoSave(parsed);
                           }
                         } catch (err) {}
@@ -1593,7 +1681,7 @@ export default function Trees() {
                     placeholder={`0 HEAD\n1 SOUR RootsTunisia\n1 GEDC\n2 VERS 5.5.1\n0 @I1@ INDI\n1 NAME Prénom /Nom/\n1 SEX M\n1 BIRT\n2 DATE 1950\n0 TRLR\n\n// OU FORMAT GEDCOM X (JSON / XML):\n{\n  "persons": [{ "id": "p1", "names": [{ "nameForms": [{ "fullText": "Ali Ben Salah" }] }] }]\n}`}
                     rows={16}
                     dir="ltr"
-                    className={`w-full p-4 font-mono text-[11px] leading-relaxed rounded-xl border ${border} ${inputBg} ${inputText} focus:ring-2 focus:ring-[#0d9488]/40 resize-none shadow-inner text-left`}
+                    className={`w-full p-4 font-mono text-[11px] leading-relaxed rounded-xl border ${border} ${inputBg} ${inputText} focus:ring-2 focus:ring-[var(--gold)]/40 resize-none shadow-inner text-left`}
                   />
 
                   <div className="flex items-center gap-2">
@@ -1606,12 +1694,7 @@ export default function Trees() {
                           if (Array.isArray(parsed) && parsed.length > 0) {
                             setPeople(parsed);
                             if (isX && saveFormat === "gedcom") setSaveFormat("gedcomx_json");
-                            const meta = extractGedcomMetadata(gedcomCodeDraft);
-                            // Preserve user's custom title if already entered
-                            if (!treeForm.title && meta.title) setTreeForm((s) => ({ ...s, title: meta.title }));
-                            if (!treeForm.archiveSource && meta.source) setTreeForm((s) => ({ ...s, archiveSource: meta.source }));
-                            if (!treeForm.description && meta.description) setTreeForm((s) => ({ ...s, description: meta.description }));
-                            
+
                             // Only auto-save if an existing database tree is being edited; NEVER auto-create a phantom tree
                             if (activeTreeIdRef.current || (canUpdateSelected && selectedTree?.id)) {
                               void saveCurrentAsTree();
@@ -1635,19 +1718,32 @@ export default function Trees() {
                 /* FORM MODE TAB */
                 <>
                   {/* GEDCOM FILE IMPORT ZONE */}
-                  <div className="p-3.5 rounded-xl border border-dashed border-[#0d9488]/40 bg-[#0d9488]/5 space-y-2">
+                  <div className="p-3.5 rounded-xl border border-dashed border-[var(--gold)]/40 bg-[var(--gold)]/5 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#0c4a6e] dark:text-[#5eead4] flex items-center gap-1.5">
-                        <FileCode className="w-4 h-4 text-[#0d9488]" />
+                      <span className="text-xs font-bold text-[var(--primary)] dark:text-[var(--gold)] flex items-center gap-1.5">
+                        <FileCode className="w-4 h-4 text-[var(--gold)]" />
                         {t("legacy.gedcom_file_upload_label", "Fichier GEDCOM (.ged, .gedcom, .gedx, .json)")}
                       </span>
                       {people.length > 0 && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#0d9488]/20 text-[#0d9488] dark:text-[#5eead4]">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--gold)]/20 text-[var(--primary)] dark:text-[var(--gold)]">
                           {people.length} {t("legacy.individuals_detected", "individus")}
                         </span>
                       )}
                     </div>
 
+                    <p className="text-xs opacity-80">
+                      {locale === "fr"
+                        ? "Fichier facultatif. Saisissez vous-même le titre de l'arbre ; vous pouvez joindre un fichier GEDCOM maintenant ou l'ajouter plus tard."
+                        : locale === "ar"
+                        ? "\u0645\u0644\u0641 GEDCOM \u0627\u062e\u062a\u064a\u0627\u0631\u064a. \u0623\u062f\u062e\u0644 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0634\u062c\u0631\u0629 \u0628\u0646\u0641\u0633\u0643\u060c \u0648\u064a\u0645\u0643\u0646\u0643 \u0631\u0641\u0639 \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0622\u0646 \u0623\u0648 \u0625\u0636\u0627\u0641\u062a\u0647 \u0644\u0627\u062d\u0642\u0627\u064b."
+                        : locale === "it"
+                        ? "File facoltativo. Inserisci manualmente il titolo dell'albero; puoi caricare un file ora o aggiungerlo in seguito."
+                        : locale === "es"
+                        ? "Archivo opcional. Ingrese manualmente el título del árbol; puede subir un archivo ahora o adjuntarlo más tarde."
+                        : locale === "he"
+                        ? "\u05e7\u05d5\u05d1\u05e5 GEDCOM \u05d0\u05d5\u05e4\u05e6\u05d9\u05d5\u05e0\u05dc\u05d9. \u05d4\u05d6\u05df \u05d0\u05ea \u05e9\u05dd \u05d4\u05e2\u06e5 \u05d1\u05e2\u05e6\u05de\u05da; \u05e0\u05d9\u05ea\u05df \u05dc\u05e6\u05e8\u05e3 \u05e7\u05d5\u05d1\u05e5 \u05db\u05e2\u05ea \u05d0\u05d5 \u05de\u05d0\u05d5\u05d7\u05e8 \u05d9\u05d5\u05ea\u05e8."
+                        : "Optional file. Enter the tree title manually; you can upload a GEDCOM file now or attach one later."}
+                    </p>
                     <input
                       ref={drawerFileInputRef}
                       type="file"
@@ -1661,20 +1757,30 @@ export default function Trees() {
                     />
 
                     {uploadedFileName ? (
-                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-white/80 dark:bg-stone-900/80 border border-[#0d9488]/40 shadow-sm">
+                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-white/80 dark:bg-stone-900/80 border border-[var(--gold)]/40 shadow-sm">
                         <div className="flex items-center gap-2 truncate">
                           <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                           <span className="text-xs font-semibold truncate text-stone-800 dark:text-stone-200">
                             {uploadedFileName}
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => drawerFileInputRef.current?.click()}
-                          className="text-[11px] font-bold text-[#0d9488] dark:text-[#5eead4] hover:underline shrink-0 ms-2 cursor-pointer"
-                        >
-                          {t("legacy.change_file", "Changer")}
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0 ms-2">
+                          <button
+                            type="button"
+                            onClick={() => drawerFileInputRef.current?.click()}
+                            className="text-[11px] font-bold text-[var(--primary)] dark:text-[var(--gold)] hover:underline cursor-pointer"
+                          >
+                            {t("legacy.change_file", "Changer")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={detachUploadedGedcomFile}
+                            className="text-[11px] font-bold text-red-500 hover:underline cursor-pointer"
+                            title={t("legacy.remove_file", "Retirer")}
+                          >
+                            {t("legacy.remove_file", "Retirer")}
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <div
@@ -1686,9 +1792,9 @@ export default function Trees() {
                           const f = e.dataTransfer.files?.[0];
                           if (f) void handleUploadedGedcomFile(f);
                         }}
-                        className="cursor-pointer flex flex-col items-center justify-center p-3.5 border border-dashed border-stone-300 dark:border-stone-700 hover:border-[#0d9488] rounded-lg transition-all text-center hover:bg-[#0d9488]/10"
+                        className="cursor-pointer flex flex-col items-center justify-center p-3.5 border border-dashed border-stone-300 dark:border-stone-700 hover:border-[var(--gold)] rounded-lg transition-all text-center hover:bg-[var(--gold)]/10"
                       >
-                        <Upload className="w-5 h-5 text-[#0d9488] mb-1 opacity-80" />
+                        <Upload className="w-5 h-5 text-[var(--gold)] mb-1 opacity-80" />
                         <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
                           {t("legacy.click_or_drag_gedcom", "Cliquez ou glissez-déposez votre fichier GEDCOM ici")}
                         </span>
@@ -1700,20 +1806,23 @@ export default function Trees() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#0c4a6e] dark:text-[#0d9488] mb-1">
+                    <label className="block text-xs font-bold text-[var(--primary)] dark:text-[var(--gold)] mb-1">
                       {t("legacy.tree_title", "Tree title")} <span className="text-red-500">*</span>
                     </label>
                     <input
                       value={treeForm.title}
-                      onChange={(e) => setTreeForm((s) => ({ ...s, title: e.target.value }))}
+                      onChange={(e) => {
+                        autoFilledFieldsRef.current.title = false;
+                        setTreeForm((s) => ({ ...s, title: e.target.value }));
+                      }}
                       placeholder={t("legacy.tree_title_placeholder", "e.g. Famille Ben Mohamed")}
-                      className={`w-full px-4 py-2.5 text-xs rounded-lg border ${border} ${inputBg} ${inputText} focus:ring-2 focus:ring-[#0d9488]/40`}
+                      className={`w-full px-4 py-2.5 text-xs rounded-lg border ${border} ${inputBg} ${inputText} focus:ring-2 focus:ring-[var(--gold)]/40`}
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-[#0c4a6e] dark:text-[#0d9488] mb-1">
+                      <label className="block text-xs font-bold text-[var(--primary)] dark:text-[var(--gold)] mb-1">
                         {t("legacy.custom_category", "Category")}
                       </label>
                       <input
@@ -1724,7 +1833,7 @@ export default function Trees() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-[#0c4a6e] dark:text-[#0d9488] mb-1">
+                      <label className="block text-xs font-bold text-[var(--primary)] dark:text-[var(--gold)] mb-1">
                         {t("legacy.save_file_as", "Save Format")}
                       </label>
                       <select
@@ -1742,7 +1851,7 @@ export default function Trees() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#0c4a6e] dark:text-[#0d9488] mb-1">
+                    <label className="block text-xs font-bold text-[var(--primary)] dark:text-[var(--gold)] mb-1">
                       {t("legacy.description", "Description")}
                     </label>
                     <textarea
@@ -1756,7 +1865,7 @@ export default function Trees() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-[#0c4a6e] dark:text-[#0d9488] mb-1">
+                      <label className="block text-xs font-bold text-[var(--primary)] dark:text-[var(--gold)] mb-1">
                         {t("legacy.archive_source", "Archive Source")}
                       </label>
                       <input
@@ -1767,7 +1876,7 @@ export default function Trees() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-[#0c4a6e] dark:text-[#0d9488] mb-1">
+                      <label className="block text-xs font-bold text-[var(--primary)] dark:text-[var(--gold)] mb-1">
                         {t("legacy.document_code", "Document Code")}
                       </label>
                       <input
@@ -1779,24 +1888,24 @@ export default function Trees() {
                     </div>
                   </div>
 
-                  <label className="flex items-center gap-3 p-3 rounded-lg border border-[#0d9488]/30 bg-[#0d9488]/5 cursor-pointer">
+                  <label className="flex items-center gap-3 p-3 rounded-lg border border-[var(--gold)]/30 bg-[var(--gold)]/5 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={treeForm.isPublic}
                       onChange={(e) => setTreeForm((s) => ({ ...s, isPublic: e.target.checked }))}
-                      className="h-4 w-4 rounded accent-[#0d9488]"
+                      className="h-4 w-4 rounded accent-[var(--primary)]"
                     />
                     <span className="text-xs font-bold">
                       {treeForm.isPublic ? t("legacy.public", "Public Tree") : t("legacy.private", "Private Tree")}
                     </span>
                   </label>
 
-                  <label className="flex items-start gap-3 p-3.5 rounded-lg border border-[#0d9488]/40 bg-[#0d9488]/10 cursor-pointer">
+                  <label className="flex items-start gap-3 p-3.5 rounded-lg border border-[var(--gold)]/40 bg-[var(--gold)]/10 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={treeForm.saveToDb}
                       onChange={(e) => setTreeForm((s) => ({ ...s, saveToDb: e.target.checked }))}
-                      className="mt-0.5 h-4 w-4 rounded accent-[#0d9488]"
+                      className="mt-0.5 h-4 w-4 rounded accent-[var(--primary)]"
                     />
                     <div className="text-xs">
                       <span className="font-bold">{t("legacy.save_to_db_label", "Save this tree to the database")} *</span>
@@ -1807,11 +1916,11 @@ export default function Trees() {
                   </label>
 
                   {/* FOOTER ACTIONS */}
-                  <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-[#0d9488]/20">
+                  <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-[var(--gold)]/25">
                     <button
                       type="button"
                       onClick={() => void saveCurrentAsTree()}
-                      disabled={saving || saveInProgressRef.current || loadingGedcom || deletingTree || !treeForm.saveToDb}
+                      disabled={saving || autoSaving || saveInProgressRef.current || loadingGedcom || deletingTree || !treeForm.saveToDb}
                       className="interactive-btn btn-neu btn-neu--primary px-5 py-2.5 text-xs font-bold flex-1 inline-flex items-center justify-center gap-2 shadow-md"
                     >
                       <Save className="w-4 h-4" />

@@ -679,7 +679,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!activeSlides.length) return;
+    if (activeSlides.length < 2 || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
     setActive(0);
     const id = setInterval(() => setActive((i) => (i + 1) % activeSlides.length), 6000);
     return () => clearInterval(id);
@@ -767,9 +767,9 @@ export default function Home() {
               />
             );
           })}
-          <div className="hero-scrim absolute inset-0" />
+          <div className="hero-scrim absolute inset-0 z-10 pointer-events-none" />
 
-          {/* Prev / Next Slide Controls */}
+          {activeSlides.length > 1 && <>
           <button
             type="button"
             aria-label={t("previous")}
@@ -786,6 +786,7 @@ export default function Home() {
           >
             <ChevronRight className={`h-5 w-5 ${isRtl ? "rotate-180" : ""}`} />
           </button>
+          </>}
 
           <div className="relative z-10 flex w-full flex-col items-center justify-center px-5 py-12 sm:px-16 sm:py-16 text-center">
             <p className="eyebrow !text-[#f5c857] text-shadow-dark tracking-widest font-bold">

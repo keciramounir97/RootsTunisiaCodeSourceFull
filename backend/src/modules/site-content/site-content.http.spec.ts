@@ -101,7 +101,7 @@ describe("Public Content Manager HTTP API", () => {
       .set("x-role", "admin")
       .expect(200);
     expect(admin.body.pages.map((p: any) => p.id)).toEqual([
-      "home", "about", "gallery", "library", "audio", "documents", "contact", "research",
+      "home", "about", "gallery", "gallery_images", "gallery_trees", "gallery_articles", "gallery_documents", "library", "audio", "documents", "contact", "research", "archives", "sources", "periods", "subscriptions", "refund", "privacy", "terms", "cookies", "footer",
     ]);
     const pub = await request(app.getHttpServer()).get("/site-content").expect(200);
     expect(pub.body.pages).toEqual({});

@@ -5,10 +5,10 @@
  * This watcher:
  *  1. Strips any temporary ?_v=<buildId> cache-buster cleanly on boot.
  *  2. Checks /build-id.json (no-store) immediately on boot, on bfcache pageshow,
- *     tab visibility/focus, online reconnect, SPA navigation, and every 30s.
- *  3. Clears CacheStorage + unregisters stale Service Workers before doing a
- *     cache-busting navigation (?_v=<newId>) that bypasses Browser, Cloudflare,
- *     LiteSpeed, and reverse-proxy HTML caches without looping.
+ *     tab visibility/focus, online reconnect, SPA navigation, and every 25s.
+ *  3. Flushes stale ServiceWorkers / CacheStorage HTML entries and navigates with
+ *     ?_v=<newId> to bypass Browser, Cloudflare, LiteSpeed, and reverse-proxy HTML
+ *     caches without looping and without requiring Ctrl+R.
  *  4. Recovers automatically from Vite lazy-chunk preload & dynamic import 404s.
  */
 declare const __APP_BUILD_ID__: string;
@@ -16,7 +16,7 @@ declare const __APP_BUILD_ID__: string;
 const STORAGE_KEY = "roots_app_build_id";
 const RELOADED_BUILD_KEY = "roots_reloaded_build_id";
 const CHUNK_RELOAD_KEY = "roots_chunk_reload_ts";
-const MIN_CHECK_GAP_MS = 4_000;
+const MIN_CHECK_GAP_MS = 3_000;
 
 let reloading = false;
 let lastCheckAt = 0;
@@ -34,6 +34,25 @@ function cleanCacheBustParamFromUrl(): void {
   }
 }
 
+async function flushBrowserShellCaches(): Promise<void> {
+  try {
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.allSettled(regs.map((r) => r.unregister()));
+    }
+  } catch {
+    // ignore SW cleanup errors
+  }
+  try {
+    if (typeof window !== "undefined" && "caches" in window) {
+      const keys = await window.caches.keys();
+      await Promise.allSettled(keys.map((k) => window.caches.delete(k)));
+    }
+  } catch {
+    // ignore CacheStorage cleanup errors
+  }
+}
+
 async function fetchRemoteBuildId(): Promise<string | null> {
   try {
     const res = await fetch(`/build-id.json?_=${Date.now()}`, {
@@ -45,6 +64,8 @@ async function fetchRemoteBuildId(): Promise<string | null> {
       },
     });
     if (!res.ok) return null;
+    const ct = res.headers.get("content-type") || "";
+    if (!ct.includes("json") && !ct.includes("text/plain")) return null;
     const data = (await res.json()) as { id?: string };
     return typeof data?.id === "string" && data.id.trim() ? data.id.trim() : null;
   } catch {
@@ -52,35 +73,9 @@ async function fetchRemoteBuildId(): Promise<string | null> {
   }
 }
 
-async function clearStaleClientCaches(): Promise<void> {
-  try {
-    localStorage.removeItem("roots-egypt-query-cache");
-    localStorage.removeItem("roots-tunisia-query-cache");
-  } catch {
-    // ignore storage errors
-  }
-
-  try {
-    if ("caches" in window) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map((k) => caches.delete(k)));
-    }
-  } catch {
-    // ignore CacheStorage errors
-  }
-
-  try {
-    if ("serviceWorker" in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((r) => r.unregister()));
-    }
-  } catch {
-    // ignore SW errors
-  }
-}
-
 async function triggerCleanReload(newId?: string): Promise<void> {
   if (reloading) return;
+  if (!window.dispatchEvent(new Event("roots:before-update", { cancelable: true }))) return;
   const targetId = newId || String(Date.now());
 
   // Prevent infinite reload loops if a misconfigured proxy keeps serving old HTML.
@@ -99,7 +94,7 @@ async function triggerCleanReload(newId?: string): Promise<void> {
   }
 
   reloading = true;
-  await clearStaleClientCaches();
+  await flushBrowserShellCaches();
 
   try {
     const url = new URL(window.location.href);
@@ -125,6 +120,7 @@ function isDynamicImportChunkError(reason: unknown): boolean {
 
 export function startDeployRefreshWatcher(): void {
   if (typeof window === "undefined") return;
+  if (import.meta.env.DEV) return;
   cleanCacheBustParamFromUrl();
 
   const localId = typeof __APP_BUILD_ID__ !== "undefined" ? String(__APP_BUILD_ID__ || "").trim() : "";
@@ -158,7 +154,7 @@ export function startDeployRefreshWatcher(): void {
       return;
     }
 
-    if (stored !== remote || (localId && localId !== remote)) {
+    if (localId ? localId !== remote : stored !== remote) {
       await triggerCleanReload(remote);
     }
   };
@@ -175,7 +171,6 @@ export function startDeployRefreshWatcher(): void {
     }
   };
 
-  // Auto-recover if a lazy-loaded JS/CSS chunk 404s after a new deploy
   window.addEventListener("vite:preloadError", (event) => {
     event.preventDefault();
     recoverFromChunkError();
@@ -188,15 +183,12 @@ export function startDeployRefreshWatcher(): void {
     }
   });
 
-  // Check immediately on boot (no artificial 1s delay)
   void check(true);
 
-  // Periodic background check every 30s when visible
   window.setInterval(() => {
     void check(false);
-  }, 30_000);
+  }, 25_000);
 
-  // Detect browser bfcache restores (Back/Forward) and tab switches immediately
   window.addEventListener("pageshow", (event) => {
     void check(Boolean((event as PageTransitionEvent).persisted));
   });

@@ -17,16 +17,27 @@ export class TreesService implements OnModuleInit {
         private readonly subscriptionsService: SubscriptionsService,
     ) { }
 
-    async onModuleInit() {
+    onModuleInit() {
+    // Non-blocking background init so HTTP port binds in <300ms on EasyPanel/containers
+    const timer = setImmediate(() => {
+      void (async () => {
         try {
             await this.ensureTreeSchema();
-            await this.backfillGedcomText();
-            await this.backfillMissingPersons();
-            await this.purgePhantomTrees();
+            if (process.env.TREE_BACKFILL_ON_START === 'true') {
+                await this.backfillGedcomText();
+                await this.backfillMissingPersons();
+                await this.backfillTreeGenerations();
+            }
         } catch (err: any) {
             console.warn(`Tree schema init skipped: ${err?.message || err}`);
         }
-    }
+    
+      })().catch((err: any) => {
+        console.warn('[StartupInit] background init warning: ' + (err?.message || err));
+      });
+    });
+    if (typeof (timer as any)?.unref === "function") (timer as any).unref();
+  }
 
     /** One-time backfill: for existing trees whose GEDCOM lives only on disk,
      *  copy the file content into `gedcom_text` so they gain a database backup.
@@ -93,7 +104,7 @@ export class TreesService implements OnModuleInit {
                 table.integer('generations').nullable();
             });
         }
-        await this.backfillTreeGenerations();
+
     }
 
     private async backfillTreeGenerations() {
@@ -117,27 +128,6 @@ export class TreesService implements OnModuleInit {
             }
         } catch {
             // Non-fatal startup sync
-        }
-    }
-
-    /** Purges any phantom or dummy test trees (e.g. 'New Family Tree' or
-     *  'Genealogical tree uploaded via admin') and accidental duplicate draft trees. */
-    private async purgePhantomTrees() {
-        try {
-            if (!(await this.knex.schema.hasTable('family_trees'))) return;
-            const deleted = await this.knex('family_trees')
-                .where('title', 'like', '%New Family Tree%')
-                .orWhere('description', 'like', '%Genealogical tree uploaded via admin%')
-                .orWhere('title', 'like', '%Arbre Guagliardo%')
-                .orWhere('title', 'like', '%Arbre Famille Guagliardo%')
-                .orWhere('title', '=', '111')
-                .orWhere('description', '=', '1111')
-                .delete();
-            if (deleted > 0) {
-                console.log(`[TreesService] Purged ${deleted} phantom/dummy test tree(s) and duplicates.`);
-            }
-        } catch (err: any) {
-            console.warn(`[TreesService] Purge phantom trees note: ${err?.message || err}`);
         }
     }
 
@@ -172,7 +162,6 @@ export class TreesService implements OnModuleInit {
     }
 
     private treeCache = new Map<string, { data: any; expiry: number }>();
-    private gedcomCache = new Map<number, { text: string; expiry: number }>();
     private metricsCache = new Map<string, ExactTreeMetrics>();
     private idempotencyCache = new Map<string, { promise?: Promise<any>; response?: any; expiry: number }>();
 
@@ -267,9 +256,8 @@ export class TreesService implements OnModuleInit {
 
     public clearCache() {
         this.treeCache.clear();
-        this.gedcomCache.clear();
         this.metricsCache.clear();
-        this.idempotencyCache.clear();
+        this.purgeIdempotencyCache();
     }
 
     async listPublic() {
@@ -283,18 +271,6 @@ export class TreesService implements OnModuleInit {
             .select(this.backupFlagSelect())
             .select(countSelect)
             .where((builder: any) => builder.where('is_public', true).orWhereNull('is_public'))
-            .andWhere((builder: any) => {
-                builder.whereNot('title', 'like', '%New Family Tree%')
-                    .whereNot('title', 'like', '%Arbre Guagliardo%')
-                    .whereNot('title', 'like', '%Arbre Famille Guagliardo%')
-                    .whereNot('title', '=', '111')
-                    .orWhereNull('title');
-            })
-            .andWhere((builder: any) => {
-                builder.whereNot('description', 'like', '%Genealogical tree uploaded via admin%')
-                    .whereNot('description', '=', '1111')
-                    .orWhereNull('description');
-            })
             .orderBy('created_at', 'desc')
             .withGraphFetched('owner')
             .modifyGraph('owner', (builder: any) => builder.select('id', 'full_name'));
@@ -332,17 +308,6 @@ export class TreesService implements OnModuleInit {
             .select(this.backupFlagSelect())
             .select(countSelect)
             .where('user_id', userId)
-            .andWhere((builder: any) => {
-                builder.whereNot('title', 'like', '%New Family Tree%')
-                    .whereNot('title', 'like', '%Arbre Guagliardo%')
-                    .whereNot('title', 'like', '%Arbre Famille Guagliardo%')
-                    .whereNot('title', '=', '111')
-                    .orWhereNull('title');
-            })
-            .andWhere((builder: any) => {
-                builder.whereNot('description', '=', '1111')
-                    .orWhereNull('description');
-            })
             .orderBy('created_at', 'desc')
             .withGraphFetched('owner')
             .modifyGraph('owner', (builder: any) => builder.select('id', 'full_name', 'email'));
@@ -361,17 +326,6 @@ export class TreesService implements OnModuleInit {
         const rows = await Tree.query(this.knex)
             .select(this.backupFlagSelect())
             .select(countSelect)
-            .andWhere((builder: any) => {
-                builder.whereNot('title', 'like', '%New Family Tree%')
-                    .whereNot('title', 'like', '%Arbre Guagliardo%')
-                    .whereNot('title', 'like', '%Arbre Famille Guagliardo%')
-                    .whereNot('title', '=', '111')
-                    .orWhereNull('title');
-            })
-            .andWhere((builder: any) => {
-                builder.whereNot('description', '=', '1111')
-                    .orWhereNull('description');
-            })
             .orderBy('created_at', 'desc')
             .withGraphFetched('owner')
             .modifyGraph('owner', (builder: any) => builder.select('id', 'full_name', 'email'));
@@ -390,18 +344,14 @@ export class TreesService implements OnModuleInit {
         return result;
     }
 
-    async getGedcomContentDirect(id: number): Promise<string | null> {
-        const cached = this.gedcomCache.get(Number(id));
-        if (cached && cached.expiry > Date.now()) {
-            return cached.text;
-        }
-
-        const stored = await this.knex('family_trees').where({ id }).select('gedcom_text', 'gedcom_path', 'is_public', 'title').first();
-        if (!stored) return null;
+    async getGedcomContentDirect(id: number, publicOnly = false): Promise<string | null> {
+        const query = this.knex('family_trees').where({ id }).select('gedcom_text', 'gedcom_path');
+        if (publicOnly) query.where('is_public', true);
+        const stored = await query.first();
+        if (!stored) throw new NotFoundException('Tree not found');
 
         const text = stored.gedcom_text;
         if (typeof text === 'string' && text.trim().length > 0) {
-            this.gedcomCache.set(Number(id), { text, expiry: Date.now() + 600000 }); // 10 min cache
             return text;
         }
 
@@ -411,7 +361,6 @@ export class TreesService implements OnModuleInit {
             try {
                 const fileText = fs.readFileSync(filePath, 'utf8');
                 if (fileText) {
-                    this.gedcomCache.set(Number(id), { text: fileText, expiry: Date.now() + 600000 }); // 10 min cache
                     return fileText;
                 }
             } catch {}
@@ -453,29 +402,8 @@ export class TreesService implements OnModuleInit {
             throw new BadRequestException('Title is required');
         }
 
-        // 2. Semantic Deduplication Guard:
-        // Prevent duplicate rapid submissions from the same user with the same title within 30 seconds.
-        if (userId) {
-            const thirtySecondsAgo = new Date(Date.now() - 30000);
-            const recentDuplicate = await Tree.query(this.knex)
-                .where('user_id', userId)
-                .andWhere((b: any) => {
-                    b.where('title', title)
-                        .orWhere('title', 'like', `%${title}%`);
-                })
-                .andWhere('created_at', '>=', thirtySecondsAgo)
-                .orderBy('id', 'desc')
-                .first();
-
-            if (recentDuplicate) {
-                console.warn(
-                    `[TreesService] Duplicate tree creation suppressed for user #${userId}: "${title}" (returned existing tree #${recentDuplicate.id})`,
-                );
-                return this.stripGedcomText(recentDuplicate);
-            }
-        }
-
-        const executionPromise = (async () => {
+        // Only a repeated idempotency key identifies a retry. Titles may be reused.
+    const executionPromise = (async () => {
             if (userId) {
                 await this.subscriptionsService.checkUserQuota(userId, 'trees');
             }
@@ -531,9 +459,6 @@ export class TreesService implements OnModuleInit {
             });
 
             this.clearCache();
-            if (gedcomText) {
-                this.gedcomCache.set(Number(newTree.id), { text: gedcomText, expiry: Date.now() + 60000 });
-            }
 
             if (gedcomPath || gedcomText) {
                 try {
@@ -595,7 +520,6 @@ export class TreesService implements OnModuleInit {
 
         if (file) {
             const gedcomText = fs.readFileSync(file.path, 'utf8');
-            if (tree.gedcom_path) safeUnlink(resolveStoredFilePath(tree.gedcom_path));
 
             let newPath = `/uploads/trees/${file.filename}`;
             if (!isPublic) {
@@ -612,7 +536,6 @@ export class TreesService implements OnModuleInit {
                 updateData.data_format = this.inferDataFormat(file.originalname, gedcomText.slice(0, 4000));
             }
             gedcomPath = newPath;
-            this.gedcomCache.set(Number(id), { text: gedcomText, expiry: Date.now() + 60000 });
         } else if (data.gedcom_text !== undefined || data.gedcomText !== undefined) {
             const rawText = data.gedcom_text ?? data.gedcomText ?? '';
             if (typeof rawText === 'string' && rawText.trim().length > 0) {
@@ -630,7 +553,6 @@ export class TreesService implements OnModuleInit {
                 fs.writeFileSync(dest, rawText, 'utf8');
                 updateData.gedcom_path = isPublic ? `/uploads/trees/${filename}` : `private/trees/${filename}`;
                 gedcomPath = updateData.gedcom_path;
-                this.gedcomCache.set(Number(id), { text: rawText, expiry: Date.now() + 60000 });
             }
         } else if (tree.is_public !== isPublic && tree.gedcom_path) {
             const currentPath = resolveStoredFilePath(tree.gedcom_path);
@@ -650,6 +572,9 @@ export class TreesService implements OnModuleInit {
         }
 
         await Tree.query(this.knex).patch(updateData).where('id', id);
+        if (updateData.gedcom_text && tree.gedcom_path && updateData.gedcom_path && tree.gedcom_path !== updateData.gedcom_path) {
+          safeUnlink(resolveStoredFilePath(tree.gedcom_path));
+        }
         this.clearCache();
 
         if ((gedcomPath || updateData.gedcom_text) && (file || updateData.gedcom_text || tree.is_public !== isPublic)) {
@@ -676,11 +601,11 @@ export class TreesService implements OnModuleInit {
             throw new ForbiddenException('Forbidden');
         }
 
-        // Parallel direct fast SQL deletion
-        await Promise.all([
-            this.knex('persons').where('tree_id', id).del().catch(() => {}),
-            this.knex('family_trees').where('id', id).del()
-        ]);
+        await this.knex.transaction(async trx => {
+            await trx('persons').where('tree_id', id).del();
+            await trx('individuals').where('tree_id', id).del();
+            await trx('family_trees').where('id', id).del();
+        });
         this.clearCache();
 
         if (tree.gedcom_path) safeUnlink(resolveStoredFilePath(tree.gedcom_path));
@@ -889,15 +814,7 @@ export class TreesService implements OnModuleInit {
                     this.clearCache();
                     return;
                 }
-                // Auto-heal file on disk if missing
-                try {
-                    const fname = `tree_${treeId}_auto_${Date.now()}.ged`;
-                    const dest = path.join(TREE_UPLOADS_DIR, fname);
-                    fs.writeFileSync(dest, content, 'utf8');
-                    await this.knex('family_trees').where('id', treeId).update({ gedcom_path: `/uploads/trees/${fname}` });
-                } catch (diskErr: any) {
-                    console.warn(`Disk auto-heal skipped for tree #${treeId}:`, diskErr?.message || diskErr);
-                }
+                // The database copy is sufficient, including for private trees.
             }
 
             const format = detectGedcomXFormat(content, sourceName);

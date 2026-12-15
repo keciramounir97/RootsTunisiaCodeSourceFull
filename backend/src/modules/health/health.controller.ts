@@ -6,6 +6,11 @@ import { Knex } from 'knex';
 export class HealthController {
     constructor(@Inject('KnexConnection') private readonly knex: Knex) { }
 
+    @Get('health/live')
+    live(@Res() res: Response) {
+        return res.status(HttpStatus.OK).json({ status: 'alive' });
+    }
+
     @Get('health')
     async health(@Res() res: Response) {
         try {

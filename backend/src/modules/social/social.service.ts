@@ -7,13 +7,22 @@ export class SocialService implements OnModuleInit {
 
     constructor(@Inject('KnexConnection') private readonly knex: Knex) {}
 
-    async onModuleInit() {
+    onModuleInit() {
+    // Non-blocking background init so HTTP port binds in <300ms on EasyPanel/containers
+    const timer = setImmediate(() => {
+      void (async () => {
         try {
             await this.ensureSocialSchema();
         } catch (err: any) {
             this.logger.warn(`Social schema init skipped: ${err?.message || err}`);
         }
-    }
+    
+      })().catch((err: any) => {
+        console.warn('[StartupInit] background init warning: ' + (err?.message || err));
+      });
+    });
+    if (typeof (timer as any)?.unref === "function") (timer as any).unref();
+  }
 
     private async ensureSocialSchema() {
         const hasComments = await this.knex.schema.hasTable('social_comments');

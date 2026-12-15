@@ -22,14 +22,23 @@ export class LegalService implements OnModuleInit {
         private readonly activityService: ActivityService,
     ) { }
 
-    async onModuleInit() {
+    onModuleInit() {
+    // Non-blocking background init so HTTP port binds in <300ms on EasyPanel/containers
+    const timer = setImmediate(() => {
+      void (async () => {
         try {
             await this.ensureSchema();
             await this.seedDefaults();
         } catch (err: any) {
             console.warn(`Legal schema init skipped: ${err?.message || err}`);
         }
-    }
+    
+      })().catch((err: any) => {
+        console.warn('[StartupInit] background init warning: ' + (err?.message || err));
+      });
+    });
+    if (typeof (timer as any)?.unref === "function") (timer as any).unref();
+  }
 
     private normalizeLocale(locale?: string): LegalLocale {
         const clean = String(locale || 'en').toLowerCase().split('-')[0];

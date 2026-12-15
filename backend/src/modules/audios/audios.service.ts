@@ -1,5 +1,6 @@
 import { Injectable, Inject, NotFoundException, ForbiddenException, OnModuleInit } from '@nestjs/common';
 import { Audio } from '../../models/Audio';
+import { getSelectColumnsWithoutBlobs } from '../../common/utils/db-file.util';
 import { ActivityService } from '../activity/activity.service';
 import { resolveStoredFilePath, safeUnlink, UPLOADS_DIR } from '../../common/utils/file.utils';
 import * as path from 'path';
@@ -17,7 +18,10 @@ export class AudiosService implements OnModuleInit {
         private readonly subscriptionsService: SubscriptionsService,
     ) {}
 
-    async onModuleInit() {
+    onModuleInit() {
+    // Non-blocking background init so HTTP port binds in <300ms on EasyPanel/containers
+    const timer = setImmediate(() => {
+      void (async () => {
         try {
             const exists = await this.knex.schema.hasTable('audios');
             if (!exists) {
@@ -55,7 +59,13 @@ export class AudiosService implements OnModuleInit {
         } catch (err: any) {
             console.warn(`Audios schema init skipped: ${err?.message || err}`);
         }
-    }
+    
+      })().catch((err: any) => {
+        console.warn('[StartupInit] background init warning: ' + (err?.message || err));
+      });
+    });
+    if (typeof (timer as any)?.unref === "function") (timer as any).unref();
+  }
 
     private mimeForPath(p: string): string {
         const ext = path.extname(p).toLowerCase();
@@ -87,7 +97,8 @@ export class AudiosService implements OnModuleInit {
     }
 
     async listPublic() {
-        return Audio.query(this.knex).where('is_public', true).orderBy('created_at', 'desc');
+        const cols = await getSelectColumnsWithoutBlobs(this.knex, 'audios', ['audio_data']);
+        return Audio.query(this.knex).select(cols).where('is_public', true).orderBy('created_at', 'desc');
     }
 
     async getPublic(id: number) {
@@ -97,11 +108,13 @@ export class AudiosService implements OnModuleInit {
     }
 
     async listByUser(userId: number) {
-        return Audio.query(this.knex).where('uploaded_by', userId).orderBy('created_at', 'desc');
+        const cols = await getSelectColumnsWithoutBlobs(this.knex, 'audios', ['audio_data']);
+        return Audio.query(this.knex).select(cols).where('uploaded_by', userId).orderBy('created_at', 'desc');
     }
 
     async listAdmin() {
-        return Audio.query(this.knex).orderBy('created_at', 'desc');
+        const cols = await getSelectColumnsWithoutBlobs(this.knex, 'audios', ['audio_data']);
+        return Audio.query(this.knex).select(cols).orderBy('created_at', 'desc');
     }
 
     async findOne(id: number) {

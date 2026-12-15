@@ -1,5 +1,6 @@
 import { Injectable, Inject, NotFoundException, ForbiddenException, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { Book } from '../../models/Book';
+import { getSelectColumnsWithoutBlobs } from '../../common/utils/db-file.util';
 import { ActivityService } from '../activity/activity.service';
 import { resolveStoredFilePath, safeUnlink, safeMoveFile, PRIVATE_BOOK_UPLOADS_DIR, BOOK_UPLOADS_DIR } from '../../common/utils/file.utils';
 import * as path from 'path';
@@ -12,14 +13,23 @@ export class BooksService implements OnModuleInit {
         private readonly activityService: ActivityService,
     ) { }
 
-    async onModuleInit() {
+    onModuleInit() {
+    // Non-blocking background init so HTTP port binds in <300ms on EasyPanel/containers
+    const timer = setImmediate(() => {
+      void (async () => {
         try {
             await this.ensureFileBackupSchema();
             await this.backfillFileData();
         } catch (err: any) {
             console.warn(`Books file-backup init skipped: ${err?.message || err}`);
         }
-    }
+    
+      })().catch((err: any) => {
+        console.warn('[StartupInit] background init warning: ' + (err?.message || err));
+      });
+    });
+    if (typeof (timer as any)?.unref === "function") (timer as any).unref();
+  }
 
     /** Adds LONGBLOB columns so book files + covers are backed up in the DB. */
     private async ensureFileBackupSchema() {
@@ -81,7 +91,9 @@ export class BooksService implements OnModuleInit {
     }
 
     async listPublic() {
+        const cols = await getSelectColumnsWithoutBlobs(this.knex, 'books', ['file_data', 'cover_data']);
         return Book.query(this.knex)
+            .select(cols)
             .where('is_public', true)
             .orderBy('created_at', 'desc')
             .withGraphFetched('uploader')
@@ -100,13 +112,17 @@ export class BooksService implements OnModuleInit {
     }
 
     async listByUser(userId: number) {
+        const cols = await getSelectColumnsWithoutBlobs(this.knex, 'books', ['file_data', 'cover_data']);
         return Book.query(this.knex)
+            .select(cols)
             .where('uploaded_by', userId)
             .orderBy('created_at', 'desc');
     }
 
     async listAdmin() {
+        const cols = await getSelectColumnsWithoutBlobs(this.knex, 'books', ['file_data', 'cover_data']);
         return Book.query(this.knex)
+            .select(cols)
             .orderBy('created_at', 'desc')
             .withGraphFetched('uploader')
             .modifyGraph('uploader', (builder: any) => builder.select('id', 'full_name', 'email'));

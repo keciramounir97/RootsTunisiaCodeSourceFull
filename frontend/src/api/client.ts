@@ -1,4 +1,5 @@
 import axios, { AxiosRequestConfig, AxiosError, InternalAxiosRequestConfig } from "axios";
+import { optimizeFormDataImages } from "../utils/mediaUploadOptimizer";
 
 /**
  * ===============================
@@ -129,18 +130,19 @@ const isPublicGetRequest = (config?: InternalAxiosRequestConfig): boolean => {
 };
 
 api.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
+  async (config: InternalAxiosRequestConfig) => {
     const token = localStorage.getItem("token");
     if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    // Let the browser set multipart boundary for FormData uploads
     if (typeof FormData !== "undefined" && config.data instanceof FormData) {
       if (config.headers && typeof (config.headers as any).delete === "function") {
         (config.headers as any).delete("Content-Type");
       } else if (config.headers) {
         delete (config.headers as any)["Content-Type"];
       }
+      config.timeout = Math.max(Number(config.timeout || 0), 180000);
+      config.data = await optimizeFormDataImages(config.data);
     }
     return config;
   },

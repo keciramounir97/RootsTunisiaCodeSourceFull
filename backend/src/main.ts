@@ -19,7 +19,7 @@ import { Knex } from 'knex';
 import { CorsOptions as ExpressCorsOptions } from 'cors';
 import cors = require('cors');
 import * as bcrypt from 'bcryptjs';
-import { getStoredFilePayload } from './common/utils/db-file.util';
+import { getStoredFilePayload, sendStoredPayloadWithRange } from './common/utils/db-file.util';
 import { SiteContentService } from './modules/site-content/site-content.service';
 
 /** Custom Nest ConsoleLogger that omits process PID numbers from logs */
@@ -1167,7 +1167,8 @@ async function ensureSchemaReady(knex: Knex) {
             console.log('INFO schema verified via critical schema patcher');
         }
     } catch (migErr: any) {
-        console.log('INFO schema verified via critical schema patcher');
+        console.error('Schema migration failed', migErr?.code || migErr?.message);
+        throw migErr;
     }
 
     await seedInitialData(knex);
@@ -1295,18 +1296,18 @@ async function bootstrap() {
                 if (kind === 'audios') {
                     const row = await uploadFallbackKnex('audios').where('audio_path', 'like', `%/${filename}`).first();
                     const payload = getStoredFilePayload(row, 'audio_data', 'audio_mime_type', 'audio_path', 'application/octet-stream', filename);
-                    if (payload) return res.type(payload.mimeType).send(payload.data);
+                    if (payload) return sendStoredPayloadWithRange(req, res, payload);
                 } else if (kind === 'gallery') {
                     const row = await uploadFallbackKnex('gallery')
                         .where('image_path', 'like', `%/${filename}`)
                         .orWhere('image_path', filename)
                         .first();
                     const payload = getStoredFilePayload(row, 'image_data', 'image_mime_type', 'image_path', 'application/octet-stream', filename);
-                    if (payload) return res.type(payload.mimeType).send(payload.data);
+                    if (payload) return sendStoredPayloadWithRange(req, res, payload);
                 } else if (kind === 'documents') {
                     const row = await uploadFallbackKnex('documents').where('file_path', 'like', `%/${filename}`).first();
                     const payload = getStoredFilePayload(row, 'file_data', 'file_mime_type', 'file_path', 'application/octet-stream', filename);
-                    if (payload) return res.type(payload.mimeType).send(payload.data);
+                    if (payload) return sendStoredPayloadWithRange(req, res, payload);
                 } else if (kind === 'books') {
                     const row = await uploadFallbackKnex('books')
                         .where('cover_path', 'like', `%/${filename}`)
@@ -1321,7 +1322,7 @@ async function bootstrap() {
                         'application/octet-stream',
                         filename,
                     );
-                    if (payload) return res.type(payload.mimeType).send(payload.data);
+                    if (payload) return sendStoredPayloadWithRange(req, res, payload);
                 }
             } catch (err: any) {
                 console.warn(`DB upload fallback failed for ${req.path}: ${err?.message || err}`);

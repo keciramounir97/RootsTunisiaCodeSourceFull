@@ -44,11 +44,20 @@ export class PeriodsService implements OnModuleInit {
   constructor(@Inject("KnexConnection") private readonly knex: Knex) {}
 
   onModuleInit() {
+    // Non-blocking background init so HTTP port binds in <300ms on EasyPanel/containers
+    const timer = setImmediate(() => {
+      void (async () => {
     this.ensureTable()
       .then(() => this.seedInitialLinks())
       .catch((err) => {
         this.logger.error("Failed to initialize period_sources table:", err?.message || err);
       });
+  
+      })().catch((err: any) => {
+        console.warn('[StartupInit] background init warning: ' + (err?.message || err));
+      });
+    });
+    if (typeof (timer as any)?.unref === "function") (timer as any).unref();
   }
 
   private async ensureTable() {

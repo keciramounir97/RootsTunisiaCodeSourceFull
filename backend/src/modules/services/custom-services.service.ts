@@ -137,12 +137,21 @@ export class CustomServicesService implements OnModuleInit {
   constructor(@Inject("KnexConnection") private readonly knex: Knex) {}
 
   onModuleInit() {
+    // Non-blocking background init so HTTP port binds in <300ms on EasyPanel/containers
+    const timer = setImmediate(() => {
+      void (async () => {
     // Run schema check and seeding asynchronously so server starts listening immediately
     this.ensureTables()
       .then(() => this.seedDefaultServices())
       .catch((err: any) => {
         this.logger.error("Failed to initialize custom services tables:", err?.message || err);
       });
+  
+      })().catch((err: any) => {
+        console.warn('[StartupInit] background init warning: ' + (err?.message || err));
+      });
+    });
+    if (typeof (timer as any)?.unref === "function") (timer as any).unref();
   }
 
   private async ensureTables() {

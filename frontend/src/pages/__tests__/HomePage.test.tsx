@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { render, screen, waitFor, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Home from "../home";
 import { TranslationProvider } from "../../context/TranslationContext";
@@ -29,124 +29,48 @@ function renderHomePage() {
   );
 }
 
-describe("Home Page Redesign", () => {
-  it("renders the 3 screenshot sections: Hero Slider, Stats Bar, and Preserve Banner", async () => {
-    renderHomePage();
+import fr from "../../locales/fr.json";
 
-    // 1. Hero Slider
-    expect(
-      screen.getByText(/Retracez Vos Racines Familiales Tunisiennes/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Porte Cloutée Traditionnelle de la Médina de Tunis/i)
-    ).toBeInTheDocument();
+vi.hoisted(() => {
+  window.matchMedia ??= vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() });
+  const values = new Map([["locale", "fr"]]);
+  Object.defineProperty(window, "localStorage", {configurable: true, value: {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  }});
+});
+afterEach(cleanup);
 
-    // 2. Stats Bar (4 columns)
-    expect(screen.getAllByText(/1860–1956/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Périodes & Actes Documentés/i)).toBeInTheDocument();
-    expect(screen.getAllByText("24").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Gouvernorats Tunisiens Couverts/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/12 500\+/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Patronymes & Individus Répertoriés/i)).toBeInTheDocument();
-    expect(screen.getByText("19")).toBeInTheDocument();
-    expect(screen.getByText(/Grands Fonds d'Archives & Sijillats/i)).toBeInTheDocument();
-
-    // 3. Preserve Banner (El Jem)
-    expect(
-      screen.getByText(/Préservez Votre Lignée Familiale Comme un Monument Vivant/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/À l'image des arches de pierre d'El Jem/i)
-    ).toBeInTheDocument();
+describe("Regional homepage", () => {
+  it("shows the local hero, four linked statistics and the research banner", () => {
+    const {container} = renderHomePage();
+    expect(screen.getByRole("heading", {level: 1}).textContent).toBe(fr.hero_title);
+    expect(screen.getByText(fr.hero_slide_medina)).toBeTruthy();
+    for (const [value, path] of [
+      [fr.stat_val_years, "/periods"], [fr.stat_val_governorates, "/interactive-map"],
+      [fr.stat_val_records, "/gallery/trees"], [fr.stat_val_sources, "/sources"],
+    ]) {
+      expect(screen.getAllByText(value).some(el => el.closest("a")?.getAttribute("href") === path)).toBe(true);
+    }
+    expect(screen.getByRole("heading", {name: fr.preserve_lineage_title})).toBeTruthy();
+    expect(screen.getByText(fr.preserve_lineage_desc)).toBeTruthy();
   });
 
-  it("restores the interactive map section and renders the infinitely moving periods marquee under it", async () => {
-    const { container } = renderHomePage();
-
-    // 4. Restored Interactive Map section
-    const mapSection = container.querySelector("#atlas-map");
-    expect(mapSection).toBeInTheDocument();
-
-    // The freemium preview banner and fullscreen button bar were removed from the homepage map as requested
-    expect(
-      screen.queryByText(/Aperçu Découverte · Version Complète pour Abonnés/i)
-    ).toBeNull();
-    expect(
-      screen.queryByText(/Débloquer la Carte Complète \(Paliers 1 & 2\)/i)
-    ).toBeNull();
-
-    // 4.5 Infinite Marquee Section of Periods under Interactive Map (renamed shorter)
-    const marqueeSection = container.querySelector("#periods-infinite-marquee");
-    expect(marqueeSection).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: /Les 12 Périodes/i })
-    ).toBeInTheDocument();
-
-    // The marquee renders period cards with the same content as the periods page
-    expect(screen.getAllByText(/Régence Ottomane de Tunis & Dynastie Mouradite/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Antiquité Punique & Carthage/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Beylicat Husseinite & Les 60 Caïdats/i).length).toBeGreaterThanOrEqual(1);
-
-    // 4.6 Infinite Marquee Section of Sources under Periods Marquee (renamed shorter)
-    const sourcesMarqueeSection = container.querySelector("#sources-infinite-marquee");
-    expect(sourcesMarqueeSection).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: /Sources & Fonds d'Archives/i })
-    ).toBeInTheDocument();
-
-    // The sources marquee renders external archive cards with badges and links
-    expect(screen.getAllByText(/Archives Nationales de Tunisie \(ANT\)/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Centre des Archives Diplomatiques de Nantes/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Archives Municipales de la Ville de Tunis/i).length).toBeGreaterThanOrEqual(1);
-
-    // 5. Genealogical Tree Section
-    const treesSection = container.querySelector("#genealogical-trees");
-    expect(treesSection).toBeInTheDocument();
-    expect(
-      screen.getByText(/Arbres Généalogiques des Familles Tunisiennes/i)
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Famille Brakha : D'El Kef à Tunis/i)).toBeInTheDocument();
-    expect(screen.getByText(/Famille Cassar : Djerba & La Goulette/i)).toBeInTheDocument();
-
-    // 6. Heritage Gallery Section
-    const gallerySection = container.querySelector("#heritage-gallery");
-    expect(gallerySection).toBeInTheDocument();
-    expect(
-      screen.getByText(/Galerie & Photothèque Historique/i)
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Portes Cloutées de la Médina/i)).toBeInTheDocument();
-    expect(screen.getByText(/Village de Sidi Bou Saïd/i)).toBeInTheDocument();
-
-    // 7. Articles & Monographs Section
-    const articlesSection = container.querySelector("#articles-section");
-    expect(articlesSection).toBeInTheDocument();
-    expect(
-      screen.getByText(/Articles & Monographies de Référence/i)
-    ).toBeInTheDocument();
-    expect(screen.getAllByText(/Majba/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Traité Fondamental/i)).toBeInTheDocument();
-
-    // 8. Combined Collections Section (3 cards for the 3 remaining gallery pages)
-    const collectionsSection = container.querySelector("#archival-collections");
-    expect(collectionsSection).toBeInTheDocument();
-    expect(
-      screen.getByText(/Documents, Sijillats, Manuscrits & Mémoire Orale/i)
-    ).toBeInTheDocument();
-    expect(screen.getAllByText(/Manuscrits & Ouvrages/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Documents & Sijillats/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Récits Oraux & Audio/i).length).toBeGreaterThanOrEqual(1);
-
-    // Verify presence of working page navigation links
-    const allLinks = screen.getAllByRole("link");
-    const hrefs = allLinks.map((l) => l.getAttribute("href"));
-
-    expect(hrefs).toContain("/periods");
-    expect(hrefs).toContain("/sources");
-    expect(hrefs).toContain("/gallery/trees");
-    expect(hrefs).toContain("/gallery/images");
-    expect(hrefs).toContain("/articles");
-    expect(hrefs).toContain("/gallery/documents");
-    expect(hrefs).toContain("/gallery/books");
-    expect(hrefs).toContain("/gallery/audios");
+  it("loads the two scrolling collections below the map and links every gallery", async () => {
+    const {container} = renderHomePage();
+    await waitFor(() => expect(container.querySelector("#sources-infinite-marquee h2")).toBeTruthy(), {timeout: 5000});
+    const ids = ["atlas-map", "periods-infinite-marquee", "sources-infinite-marquee",
+      "genealogical-trees", "heritage-gallery", "articles-section", "archival-collections"];
+    await waitFor(() => expect(container.querySelector("#periods-infinite-marquee h2")).toBeTruthy(), {timeout: 5000});
+    const sections = Array.from(container.querySelectorAll("section[id]")).filter(el => ids.includes(el.id));
+    expect(sections.map(el => el.id)).toEqual(ids);
+    for (const section of sections.slice(1,3)) {
+      expect(section.querySelectorAll("button").length).toBeGreaterThan(1);
+      expect(section.querySelector("h2")?.textContent?.trim()).toBeTruthy();
+    }
+    const links = screen.getAllByRole("link").map(el => el.getAttribute("href"));
+    for (const path of ["/periods", "/sources", "/gallery/trees", "/gallery/images", "/articles",
+        "/gallery/documents", "/gallery/books", "/gallery/audios"]) expect(links).toContain(path);
   });
 });

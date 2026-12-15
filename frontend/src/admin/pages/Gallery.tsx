@@ -24,6 +24,7 @@ import {
 import AOS from "aos";
 import "aos/dist/aos.css";
 import Toast from "../../components/Toast";
+import { optimizeImageForUpload } from "../../utils/mediaUploadOptimizer";
 import { useAuth } from "../components/AuthContext";
 import {
   emitGalleryChanged,
@@ -64,8 +65,8 @@ export default function AdminGallery() {
   const isDark = theme === "dark";
   const apiRoot = useMemo(() => getApiRoot(), []);
 
-  const maxImageBytes = 10 * 1024 * 1024;
-  const allowedImageExts = new Set(["jpg", "jpeg", "png", "gif", "webp"]);
+  const maxImageBytes = 25 * 1024 * 1024;
+  const allowedImageExts = new Set(["jpg", "jpeg", "png", "gif", "webp", "avif", "svg"]);
 
   const { user } = useAuth();
   const isAdminUser =
@@ -109,7 +110,7 @@ export default function AdminGallery() {
       return required ? t("legacy.image_required", "Please select an image") : "";
     }
     if (file.size > maxImageBytes) {
-      return t("legacy.file_too_large", "File is too large (max 10MB).");
+      return t("legacy.file_too_large", "File is too large (max 25MB).");
     }
     const ext = getExtension(file.name);
     const isImageType = file.type ? file.type.startsWith("image/") : false;
@@ -213,17 +214,18 @@ export default function AdminGallery() {
     setEditingId(null);
   };
 
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
 
-    const imageError = validateImageFile(file);
+    const imageError = validateImageFile(rawFile);
     if (imageError) {
       notify(imageError, "error");
       e.target.value = "";
       return;
     }
 
+    const file = await optimizeImageForUpload(rawFile);
     if (previewUrl.startsWith("blob:")) {
       URL.revokeObjectURL(previewUrl);
     }
@@ -488,7 +490,7 @@ export default function AdminGallery() {
                       {t("legacy.click_to_upload", "Click to upload image")}
                     </p>
                     <p className={`${textColor} opacity-30 text-sm mt-2`}>
-                      {t("legacy.image_file_formats", "JPG, PNG, GIF, WEBP (max 10MB)")}
+                      {t("legacy.image_file_formats", "JPG, PNG, GIF, WEBP (max 25MB)")}
                     </p>
                   </div>
                 )}

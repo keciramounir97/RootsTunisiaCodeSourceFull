@@ -107,7 +107,7 @@ export class GalleryController {
             new ParseFilePipe({
                 validators: [
                     new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10MB
-                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif)$/i, skipMagicNumbersValidation: true }),
+                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif|avif|svg\+xml)$/i, skipMagicNumbersValidation: true }),
                 ],
                 fileIsRequired: true
             })
@@ -128,7 +128,7 @@ export class GalleryController {
             new ParseFilePipe({
                 validators: [
                     new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
-                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif)$/i, skipMagicNumbersValidation: true }),
+                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif|avif|svg\+xml)$/i, skipMagicNumbersValidation: true }),
                 ],
                 fileIsRequired: false
             })
@@ -149,7 +149,7 @@ export class GalleryController {
             new ParseFilePipe({
                 validators: [
                     new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
-                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif)$/i, skipMagicNumbersValidation: true }),
+                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif|avif|svg\+xml)$/i, skipMagicNumbersValidation: true }),
                 ],
                 fileIsRequired: false
             })
@@ -193,7 +193,7 @@ export class GalleryController {
             new ParseFilePipe({
                 validators: [
                     new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
-                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif)$/i, skipMagicNumbersValidation: true }),
+                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif|avif|svg\+xml)$/i, skipMagicNumbersValidation: true }),
                 ],
                 fileIsRequired: true
             })
@@ -214,7 +214,7 @@ export class GalleryController {
             new ParseFilePipe({
                 validators: [
                     new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
-                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif)$/i, skipMagicNumbersValidation: true }),
+                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif|avif|svg\+xml)$/i, skipMagicNumbersValidation: true }),
                 ],
                 fileIsRequired: false
             })
@@ -236,7 +236,7 @@ export class GalleryController {
             new ParseFilePipe({
                 validators: [
                     new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
-                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif)$/i, skipMagicNumbersValidation: true }),
+                    new FileTypeValidator({ fileType: /^image\/(jpe?g|png|webp|gif|avif|svg\+xml)$/i, skipMagicNumbersValidation: true }),
                 ],
                 fileIsRequired: false
             })

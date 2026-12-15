@@ -10,12 +10,12 @@ export const normalizeTree = (tree: any, options?: { apiRoot?: string; isPublic?
     ownerRaw && typeof ownerRaw === "object"
       ? ownerRaw.full_name ?? ownerRaw.fullName ?? ownerRaw.email ?? ""
       : ownerRaw ?? "";
-  const hasGedcom = !!(tree.gedcom_path ?? tree.gedcomPath);
   // True once the tree's full GEDCOM content is stored in the database (survives
   // even if the uploads folder is wiped), reported by the backend listings.
   const hasGedcomBackup = Boolean(
     (tree as any).has_gedcom_backup ?? (tree as any).hasGedcomBackup,
   );
+  const hasGedcom = !!(tree.gedcom_path ?? tree.gedcomPath) || hasGedcomBackup;
   const gedcomPath = hasGedcom
     ? (isPublic ? `/api/trees/${tree.id}/gedcom` : `/api/my/trees/${tree.id}/gedcom`)
     : null;

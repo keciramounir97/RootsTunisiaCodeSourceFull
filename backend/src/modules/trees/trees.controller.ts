@@ -18,17 +18,11 @@ export class TreesController {
         private readonly downloadRequestsService: DownloadRequestsService,
     ) { }
 
-    private async sendGedcom(id: number, res: Response) {
-        const content = await this.treesService.getGedcomContentDirect(id);
+    private async sendGedcom(id: number, res: Response, publicOnly = false) {
+        res.setHeader('Cache-Control', 'private, no-store');
+        const content = await this.treesService.getGedcomContentDirect(id, publicOnly);
         if (content == null) {
             res.type('text/plain; charset=utf-8').send(EMPTY_GEDCOM);
-            return;
-        }
-        const etag = `W/"tree-${id}-${content.length}"`;
-        res.setHeader('ETag', etag);
-        res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
-        if (res.req?.headers?.['if-none-match'] === etag) {
-            res.status(304).end();
             return;
         }
         res.setHeader('Content-Disposition', `attachment; filename="tree_${id}.ged"`);
@@ -43,7 +37,7 @@ export class TreesController {
 
     @Get('trees/:id/gedcom')
     async downloadPublicGedcom(@Param('id', ParseIntPipe) id: number, @Res() res: Response) {
-        await this.sendGedcom(id, res);
+        await this.sendGedcom(id, res, true);
     }
 
     @Get('trees/:id/download')
@@ -60,7 +54,7 @@ export class TreesController {
                 throw new ForbiddenException('Downloading this tree requires an approved download request.');
             }
         }
-        await this.sendGedcom(id, res);
+        await this.sendGedcom(id, res, true);
     }
 
     @Get('trees/:id')

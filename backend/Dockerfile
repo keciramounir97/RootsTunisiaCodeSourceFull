@@ -32,12 +32,15 @@ RUN npm ci --only=production --legacy-peer-deps
 RUN mkdir -p public
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/public ./public
+COPY --from=builder /app/src/db/migrations ./src/db/migrations
 
 # Ensure uploads directory exists
 RUN mkdir -p uploads/gallery uploads/books uploads/audios uploads/documents uploads/trees
 
 # Expose backend port 5000
 EXPOSE 5000
+HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||5000)+'/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 # Start NestJS backend
 CMD ["node", "dist/main.js"]
