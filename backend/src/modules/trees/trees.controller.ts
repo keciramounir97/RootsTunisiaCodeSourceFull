@@ -35,6 +35,16 @@ export class TreesController {
         return this.treesService.listPublic();
     }
 
+    @Get('public/trees')
+    listPublicPath() {
+        return this.listPublic();
+    }
+
+    @Get('public-trees')
+    listPublicAlias() {
+        return this.listPublic();
+    }
+
     @Get('trees/:id/gedcom')
     async downloadPublicGedcom(@Param('id', ParseIntPipe) id: number, @Res() res: Response) {
         await this.sendGedcom(id, res, true);

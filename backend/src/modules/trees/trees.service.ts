@@ -602,8 +602,12 @@ export class TreesService implements OnModuleInit {
         }
 
         await this.knex.transaction(async trx => {
-            await trx('persons').where('tree_id', id).del();
-            await trx('individuals').where('tree_id', id).del();
+            if (await trx.schema.hasTable('persons') && await trx.schema.hasColumn('persons', 'tree_id')) {
+                await trx('persons').where('tree_id', id).del();
+            }
+            if (await trx.schema.hasTable('individuals') && await trx.schema.hasColumn('individuals', 'tree_id')) {
+                await trx('individuals').where('tree_id', id).del();
+            }
             await trx('family_trees').where('id', id).del();
         });
         this.clearCache();
@@ -861,8 +865,12 @@ export class TreesService implements OnModuleInit {
             const isPublic = (tree as any)?.is_public !== undefined ? Boolean((tree as any).is_public) : true;
 
             await this.knex.transaction(async (trx: any) => {
-                await trx('persons').where('tree_id', treeId).delete();
-                await trx('individuals').where('tree_id', treeId).delete();
+                if (await trx.schema.hasTable('persons') && await trx.schema.hasColumn('persons', 'tree_id')) {
+                    await trx('persons').where('tree_id', treeId).delete();
+                }
+                if (await trx.schema.hasTable('individuals') && await trx.schema.hasColumn('individuals', 'tree_id')) {
+                    await trx('individuals').where('tree_id', treeId).delete();
+                }
                 if (!people.length) return;
 
                 const chunkSize = 500;

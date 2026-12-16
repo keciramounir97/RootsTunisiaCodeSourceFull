@@ -36,10 +36,11 @@ export class AudiosService implements OnModuleInit {
                     table.integer('uploaded_by').unsigned().nullable();
                     table.boolean('is_public').defaultTo(true);
                     table.integer('likes').defaultTo(0);
+                    table.specificType('audio_data', 'LONGBLOB').nullable();
+                    table.string('audio_mime_type', 120).nullable();
                     table.timestamp('created_at').defaultTo(this.knex.fn.now());
                     table.timestamp('updated_at').defaultTo(this.knex.fn.now());
                 });
-                return;
             }
 
             if (!(await this.knex.schema.hasColumn('audios', 'category'))) {

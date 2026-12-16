@@ -99,6 +99,17 @@ export class BooksController {
         return this.booksService.update(id, body, req.user.id, userRole, files);
     }
 
+    @UseGuards(JwtAuthGuard)
+    @UseInterceptors(FileFieldsInterceptor([
+        { name: 'file', maxCount: 1 },
+        { name: 'cover', maxCount: 1 },
+    ]))
+    @Post('my/books/:id/save')
+    async saveMy(@Param('id', ParseIntPipe) id: number, @Body() body: UpdateBookDto, @Request() req, @UploadedFiles() files: { file?: Express.Multer.File[], cover?: Express.Multer.File[] }) {
+        const userRole = req.user?.role_id ?? req.user?.roleId ?? req.user?.role;
+        return this.booksService.update(id, body, req.user.id, userRole, files);
+    }
+
     @Delete('my/books/:id')
     @UseGuards(JwtAuthGuard)
     async deleteMy(@Param('id', ParseIntPipe) id: number, @Request() req) {
@@ -160,6 +171,18 @@ export class BooksController {
         { name: 'cover', maxCount: 1 },
     ]))
     async updateAdmin(@Param('id', ParseIntPipe) id: number, @Body() body: UpdateBookDto, @Request() req, @UploadedFiles() files: { file?: Express.Multer.File[], cover?: Express.Multer.File[] }) {
+        const userRole = req.user?.role_id ?? req.user?.roleId ?? req.user?.role;
+        return this.booksService.update(id, body, req.user.id, userRole, files);
+    }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin', 'super_admin')
+    @UseInterceptors(FileFieldsInterceptor([
+        { name: 'file', maxCount: 1 },
+        { name: 'cover', maxCount: 1 },
+    ]))
+    @Post('admin/books/:id/save')
+    async saveAdmin(@Param('id', ParseIntPipe) id: number, @Body() body: UpdateBookDto, @Request() req, @UploadedFiles() files: { file?: Express.Multer.File[], cover?: Express.Multer.File[] }) {
         const userRole = req.user?.role_id ?? req.user?.roleId ?? req.user?.role;
         return this.booksService.update(id, body, req.user.id, userRole, files);
     }

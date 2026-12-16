@@ -105,6 +105,14 @@ export class DocumentsController {
         return this.documentsService.update(id, body, req.user.id, userRole, file);
     }
 
+    @UseGuards(JwtAuthGuard)
+    @UseInterceptors(FileInterceptor('file', documentUploadOptions))
+@Post('my/documents/:id/save')
+    async saveMy(@Param('id', ParseIntPipe) id: number, @Body() body: any, @Request() req, @UploadedFile() file?: Express.Multer.File) {
+        const userRole = req.user?.role_id ?? req.user?.roleId ?? req.user?.role;
+        return this.documentsService.update(id, body, req.user.id, userRole, file);
+    }
+
     @Delete('my/documents/:id')
     @UseGuards(JwtAuthGuard)
     async deleteMy(@Param('id', ParseIntPipe) id: number, @Request() req) {
@@ -133,6 +141,15 @@ export class DocumentsController {
     @Roles('admin', 'super_admin')
     @UseInterceptors(FileInterceptor('file', documentUploadOptions))
     async updateAdmin(@Param('id', ParseIntPipe) id: number, @Body() body: any, @Request() req, @UploadedFile() file?: Express.Multer.File) {
+        const userRole = req.user?.role_id ?? req.user?.roleId ?? req.user?.role;
+        return this.documentsService.update(id, body, req.user.id, userRole, file);
+    }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin', 'super_admin')
+    @UseInterceptors(FileInterceptor('file', documentUploadOptions))
+@Post('admin/documents/:id/save')
+    async saveAdmin(@Param('id', ParseIntPipe) id: number, @Body() body: any, @Request() req, @UploadedFile() file?: Express.Multer.File) {
         const userRole = req.user?.role_id ?? req.user?.roleId ?? req.user?.role;
         return this.documentsService.update(id, body, req.user.id, userRole, file);
     }

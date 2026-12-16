@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Download,
   Trash2,
+  Pencil,
   X,
   Upload,
 } from "lucide-react";
@@ -97,6 +98,8 @@ export default function Books() {
   const [error, setError] = useState("");
 
   const [showAdd, setShowAdd] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [existingCover, setExistingCover] = useState("");
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<{
     title: string;
@@ -347,16 +350,38 @@ export default function Books() {
       .charAt(0)
       .toUpperCase() || "B";
 
+  const blankForm = () => ({
+    title: "",
+    author: "",
+    category: "",
+    description: "",
+    archiveSource: "",
+    documentCode: "",
+    isPublic: isAdmin ? true : false,
+    file: null as File | null,
+    cover: null as File | null,
+  });
+
   const openAdd = () => {
     setError("");
+    setEditingId(null);
+    setExistingCover("");
+    setForm(blankForm());
+    setShowAdd(true);
+  };
+
+  const openEdit = (book: any) => {
+    setError("");
+    setEditingId(Number(book.id));
+    setExistingCover(resolveAssetUrl(book.coverUrl || book.cover_path || ""));
     setForm({
-      title: "",
-      author: "",
-      category: "",
-      description: "",
-      archiveSource: "",
-      documentCode: "",
-      isPublic: isAdmin ? true : false,
+      title: book.title || "",
+      author: book.author || "",
+      category: book.category || "",
+      description: book.description || "",
+      archiveSource: book.archiveSource || book.archive_source || "",
+      documentCode: book.documentCode || book.document_code || "",
+      isPublic: typeof book.isPublic === "boolean" ? book.isPublic : Boolean(book.is_public),
       file: null,
       cover: null,
     });
@@ -381,27 +406,27 @@ export default function Books() {
         notify(message, "error");
         return;
       }
-      if (!form.file) {
+      if (!editingId && !form.file) {
         const message = t("file_required", "File is required");
         setError(message);
         notify(message, "error");
         return;
       }
-      if (!form.cover) {
+      if (!editingId && !form.cover) {
         const message = t("cover_required", "Cover image is required");
         setError(message);
         notify(message, "error");
         return;
       }
 
-      const fileError = validateBookFile(form.file);
+      const fileError = form.file ? validateBookFile(form.file) : "";
       if (fileError) {
         setError(fileError);
         notify(fileError, "error");
         return;
       }
 
-      const coverError = validateCoverFile(form.cover);
+      const coverError = form.cover ? validateCoverFile(form.cover) : "";
       if (coverError) {
         setError(coverError);
         notify(coverError, "error");
@@ -419,10 +444,31 @@ export default function Books() {
       if (form.documentCode.trim())
         fd.append("documentCode", form.documentCode.trim());
       fd.append("isPublic", String(form.isPublic));
-      fd.append("file", form.file);
-      fd.append("cover", form.cover);
+      if (form.file) fd.append("file", form.file);
+      if (form.cover) fd.append("cover", form.cover);
 
-      if (isAdmin) {
+      if (editingId) {
+        const id = editingId;
+        if (isAdmin) {
+          await requestWithFallback(
+            [
+              () => api.put(`/admin/books/${id}`, fd),
+              () => api.post(`/admin/books/${id}/save`, fd),
+              () => api.put(`/my/books/${id}`, fd),
+              () => api.post(`/my/books/${id}/save`, fd),
+            ],
+            shouldFallbackWrite,
+          );
+        } else {
+          await requestWithFallback(
+            [
+              () => api.put(`/my/books/${id}`, fd),
+              () => api.post(`/my/books/${id}/save`, fd),
+            ],
+            shouldFallbackWrite,
+          );
+        }
+      } else if (isAdmin) {
         await requestWithFallback(
           [() => api.post("/admin/books", fd), () => api.post("/my/books", fd)],
           shouldFallbackWrite,
@@ -443,8 +489,10 @@ export default function Books() {
       });
 
       setShowAdd(false);
+      setEditingId(null);
+      setExistingCover("");
       await loadBooks();
-      notify(t("book_uploaded", "Book uploaded."));
+      notify(editingId ? t("book_updated", "Book updated.") : t("book_uploaded", "Book uploaded."));
       if (!isAdmin) setTab("my");
     } catch (err) {
       const message = getApiErrorMessage(err, "Upload failed");
@@ -793,6 +841,17 @@ export default function Books() {
                             {isAdmin || tab === "my" ? (
                               <button
                                 type="button"
+                                className={`px-3 py-2 rounded-md border ${border} hover:opacity-90 disabled:opacity-60`}
+                                onClick={() => openEdit(b)}
+                                disabled={saving}
+                                title={t("edit", "Edit")}
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                            ) : null}
+                            {isAdmin || tab === "my" ? (
+                              <button
+                                type="button"
                                 className="px-3 py-2 rounded-md bg-[#a0552a] text-white hover:bg-[#a0552a] disabled:opacity-60"
                                 onClick={() => deleteBook(b)}
                                 disabled={saving}
@@ -827,10 +886,10 @@ export default function Books() {
                 <p
                   className={`text-xs uppercase tracking-[0.35em] ${accentText} opacity-80`}
                 >
-                  {t("upload_book", "Upload Book")}
+                  {editingId ? t("edit_book", "Edit manuscript") : t("upload_book", "Upload Book")}
                 </p>
                 <h4 className="text-2xl font-bold mt-1">
-                  {t("upload_book", "Upload Book")}
+                  {editingId ? t("edit_book", "Edit manuscript") : t("upload_book", "Upload Book")}
                 </h4>
                 <p className="text-sm opacity-70 max-w-2xl">
                   {t(
@@ -864,9 +923,9 @@ export default function Books() {
                     <div
                       className={`h-28 w-20 rounded-md border ${border} overflow-hidden bg-gradient-to-br from-[#5d4037]/10 to-[#d4af37]/15 flex items-center justify-center`}
                     >
-                      {coverPreview ? (
+                      {coverPreview || existingCover ? (
                         <img
-                          src={coverPreview}
+                          src={coverPreview || existingCover}
                           alt={t("cover_preview", "معاينة الغلاف")}
                           className="h-full w-full object-cover"
                         />

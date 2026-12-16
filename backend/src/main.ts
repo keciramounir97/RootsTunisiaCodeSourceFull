@@ -135,6 +135,12 @@ async function ensureCriticalSchema(knex: Knex) {
             });
             console.log('🟡 Schema patch: added users.admin_privileges');
         }
+        if (await knex.schema.hasTable('users') && !(await knex.schema.hasColumn('users', 'is_verified'))) {
+            await knex.schema.alterTable('users', (t) => {
+                t.boolean('is_verified').notNullable().defaultTo(false);
+            });
+            console.log('🟡 Schema patch: added users.is_verified');
+        }
 
         // 3) refresh_tokens table
         if (!(await knex.schema.hasTable('refresh_tokens'))) {

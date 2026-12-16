@@ -105,6 +105,14 @@ export class AudiosController {
         return this.audiosService.update(id, body, req.user.id, userRole, file);
     }
 
+    @UseGuards(JwtAuthGuard)
+    @UseInterceptors(FileInterceptor('audio', audioUploadOptions))
+@Post('my/audios/:id/save')
+    async saveMy(@Param('id', ParseIntPipe) id: number, @Body() body: any, @Request() req, @UploadedFile() file?: Express.Multer.File) {
+        const userRole = req.user?.role_id ?? req.user?.roleId ?? req.user?.role;
+        return this.audiosService.update(id, body, req.user.id, userRole, file);
+    }
+
     @Delete('my/audios/:id')
     @UseGuards(JwtAuthGuard)
     async deleteMy(@Param('id', ParseIntPipe) id: number, @Request() req) {
@@ -133,6 +141,15 @@ export class AudiosController {
     @Roles('admin', 'super_admin')
     @UseInterceptors(FileInterceptor('audio', audioUploadOptions))
     async updateAdmin(@Param('id', ParseIntPipe) id: number, @Body() body: any, @Request() req, @UploadedFile() file?: Express.Multer.File) {
+        const userRole = req.user?.role_id ?? req.user?.roleId ?? req.user?.role;
+        return this.audiosService.update(id, body, req.user.id, userRole, file);
+    }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin', 'super_admin')
+    @UseInterceptors(FileInterceptor('audio', audioUploadOptions))
+@Post('admin/audios/:id/save')
+    async saveAdmin(@Param('id', ParseIntPipe) id: number, @Body() body: any, @Request() req, @UploadedFile() file?: Express.Multer.File) {
         const userRole = req.user?.role_id ?? req.user?.roleId ?? req.user?.role;
         return this.audiosService.update(id, body, req.user.id, userRole, file);
     }

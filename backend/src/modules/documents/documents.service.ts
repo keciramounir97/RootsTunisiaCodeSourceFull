@@ -30,6 +30,8 @@ export class DocumentsService implements OnModuleInit {
                     table.string('title', 255).notNullable();
                     table.text('description').nullable();
                     table.string('file_path', 512).nullable();
+                    table.specificType('file_data', 'LONGBLOB').nullable();
+                    table.string('file_mime_type', 120).nullable();
                     table.string('file_type', 50).nullable();
                     table.string('category', 100).nullable();
                     table.string('archive_source', 255).nullable();
@@ -41,7 +43,6 @@ export class DocumentsService implements OnModuleInit {
                     table.timestamp('created_at').defaultTo(this.knex.fn.now());
                     table.timestamp('updated_at').defaultTo(this.knex.fn.now());
                 });
-                return;
             }
 
             if (!(await this.knex.schema.hasColumn('documents', 'category'))) {

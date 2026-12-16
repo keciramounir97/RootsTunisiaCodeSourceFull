@@ -144,8 +144,10 @@ export class UsersService {
             password: passwordHash,
             role_id: data.roleId ?? data.role_id ?? 2,
             status,
-            is_verified: status === 'active' ? 1 : 0,
         };
+        if (await this.knex.schema.hasColumn('users', 'is_verified')) {
+            insertPayload.is_verified = status === 'active' ? 1 : 0;
+        }
         if (privileges !== undefined) {
             insertPayload.admin_privileges = privileges;
         }
