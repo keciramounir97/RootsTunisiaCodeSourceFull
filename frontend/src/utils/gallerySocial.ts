@@ -117,7 +117,7 @@ export function resolveAnyMediaUrl(
   return `${root}/uploads/${clean}`;
 }
 
-/** Prefer durable API image stream for numeric gallery rows; fall back to path resolution. */
+/** Prefer the stored file so galleries use the static cache. The API stream remains a fallback. */
 export function resolveGalleryItemUrl(
   item: {
     id?: string | number | null;
@@ -133,15 +133,18 @@ export function resolveGalleryItemUrl(
 ): string {
   if (!item) return fallback;
   const root = (apiRoot || getApiRoot()).replace(/\/+$/, "");
+  const rawPath = String(
+    item.image_path || item.imagePath || item.image_url || item.imageUrl || item.file_path || item.url || ""
+  ).trim();
+  if (rawPath && !/^(blob:|data:)/i.test(rawPath)) {
+    const resolved = resolveAnyMediaUrl(rawPath, root, "");
+    if (resolved) return resolved;
+  }
   const numericId = Number(item.id);
   if (Number.isFinite(numericId) && numericId > 0 && String(item.id).match(/^\d+$/)) {
     return `${root}/api/gallery/${numericId}/image`;
   }
-  return resolveAnyMediaUrl(
-    item.image_path || item.imagePath || item.image_url || item.imageUrl || item.file_path || item.url,
-    root,
-    fallback
-  );
+  return fallback;
 }
 
 /** Alternate candidates when the primary gallery URL fails (legacy paths, API stream, etc.). */

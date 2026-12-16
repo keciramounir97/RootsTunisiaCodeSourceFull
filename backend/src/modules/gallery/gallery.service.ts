@@ -16,6 +16,12 @@ export class GalleryService implements OnModuleInit {
         private readonly subscriptionsService: SubscriptionsService,
     ) { }
 
+    private publicListCache: { at: number; rows: any[] } | null = null;
+
+    private invalidatePublicList() {
+        this.publicListCache = null;
+    }
+
     onModuleInit() {
     // Non-blocking background init so HTTP port binds in <300ms on EasyPanel/containers
     const timer = setImmediate(() => {
@@ -132,6 +138,9 @@ export class GalleryService implements OnModuleInit {
     }
 
     async listPublic() {
+        if (this.publicListCache && Date.now() - this.publicListCache.at < 30000) {
+            return this.publicListCache.rows;
+        }
         const colInfo = await this.knex('gallery').columnInfo();
         const colNames = Object.keys(colInfo || {});
         const hasBackupCol = colNames.includes('image_data');
@@ -142,7 +151,7 @@ export class GalleryService implements OnModuleInit {
         if (hasBackupCol) {
             selectCols.push(
                 this.knex.raw(
-                    '(CASE WHEN gallery.image_data IS NOT NULL AND LENGTH(gallery.image_data) > 0 THEN 1 ELSE 0 END) as has_image_backup',
+                    '(CASE WHEN gallery.image_data IS NOT NULL THEN 1 ELSE 0 END) as has_image_backup',
                 ),
             );
         }
@@ -158,7 +167,9 @@ export class GalleryService implements OnModuleInit {
         }
 
         const rows = await query;
-        return (rows || []).filter((r: any) => !this.isTestPlaceholderRow(r) && this.isPublicAssetAvailable(r));
+        const visible = (rows || []).filter((r: any) => !this.isTestPlaceholderRow(r) && this.isPublicAssetAvailable(r));
+        this.publicListCache = { at: Date.now(), rows: visible };
+        return visible;
     }
 
     async getPublic(id: number) {
@@ -191,6 +202,22 @@ export class GalleryService implements OnModuleInit {
         const item = await Gallery.query(this.knex).findById(id).withGraphFetched('uploader');
         if (!item) throw new NotFoundException('Gallery item not found');
         return item;
+    }
+
+    async findImageMeta(id: number) {
+        const row = await this.knex('gallery').where('id', id).first('id', 'image_path', 'image_mime_type');
+        if (!row) throw new NotFoundException('Gallery item not found');
+        return row;
+    }
+
+    async readImageBlob(id: number): Promise<{ data: Buffer; mimeType: string } | null> {
+        if (!(await this.knex.schema.hasColumn('gallery', 'image_data'))) return null;
+        const row = await this.knex('gallery').where('id', id).first('image_data', 'image_mime_type');
+        const raw = row?.image_data;
+        if (!raw) return null;
+        const data = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+        if (!data.length) return null;
+        return { data, mimeType: row.image_mime_type || 'image/jpeg' };
     }
 
     async create(data: any, userId: number, file: Express.Multer.File) {

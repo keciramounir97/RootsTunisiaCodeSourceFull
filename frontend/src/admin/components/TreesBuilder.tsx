@@ -980,6 +980,12 @@ export const parseGedcom = (raw) => {
 
   let noteTarget = null;
 
+  const sources = new Map();
+
+  let sourceField = null;
+
+  let inPersonSource = false;
+
   const ensurePerson = (id) => {
     const key = String(id || "");
 
@@ -1095,6 +1101,10 @@ export const parseGedcom = (raw) => {
 
       inObje = false;
 
+      inPersonSource = false;
+
+      sourceField = null;
+
       const hasPointer = String(parts[1] || "").startsWith("@");
 
       const pointer = hasPointer ? parts[1] : null;
@@ -1121,6 +1131,27 @@ export const parseGedcom = (raw) => {
         continue;
       }
 
+      if (tag === "SOUR" && pointer) {
+        currentType = "SOUR";
+
+        currentId = pointer;
+
+        sourceField = null;
+
+        if (!sources.has(pointer)) {
+          sources.set(pointer, {
+            title: "",
+            auth: "",
+            publ: "",
+            text: "",
+            note: "",
+            abbr: "",
+          });
+        }
+
+        continue;
+      }
+
       currentType = null;
 
       currentId = null;
@@ -1136,6 +1167,28 @@ export const parseGedcom = (raw) => {
       const tag = parts[1];
 
       const value = parts.slice(2).join(" ").trim();
+
+      if (level <= 1 && tag !== "SOUR" && tag !== "CONT" && tag !== "CONC") {
+        inPersonSource = false;
+      }
+
+      if (inPersonSource && (tag === "CONT" || tag === "CONC")) {
+        p.citationText = `${p.citationText || ""}${tag === "CONT" ? "\n" : ""}${value}`;
+
+        continue;
+      }
+
+      if (
+        inPersonSource &&
+        level > 1 &&
+        (tag === "TEXT" || tag === "TITL" || tag === "NOTE" || tag === "PAGE") &&
+        value &&
+        !/^@[^@\s]+@$/.test(value)
+      ) {
+        p.citationText = mergeField(p.citationText, value);
+
+        continue;
+      }
 
       if (inObje && level <= 1 && tag !== "OBJE") inObje = false;
 
@@ -1252,7 +1305,17 @@ export const parseGedcom = (raw) => {
       }
 
       if (tag === "SOUR") {
-        p.archiveSource = mergeField(p.archiveSource, value);
+        const pointer = /^@[^@\s]+@$/.test(value) ? value : "";
+
+        if (pointer) {
+          if (!p.sourcePointers) p.sourcePointers = [];
+
+          if (!p.sourcePointers.includes(pointer)) p.sourcePointers.push(pointer);
+        } else {
+          p.archiveSource = mergeField(p.archiveSource, value);
+        }
+
+        inPersonSource = true;
 
         continue;
       }
@@ -1331,6 +1394,37 @@ export const parseGedcom = (raw) => {
         if (childId) f.chil.push(childId);
       }
     }
+
+    if (currentType === "SOUR") {
+      const rec = sources.get(currentId);
+
+      const tag = parts[1];
+
+      const value = parts.slice(2).join(" ").trim();
+
+      if (rec && sourceField && (tag === "CONT" || tag === "CONC")) {
+        rec[sourceField] += tag === "CONT" ? `\n${value}` : value;
+
+        continue;
+      }
+
+      const field =
+        tag === "TITL" ? "title" :
+        tag === "AUTH" ? "auth" :
+        tag === "PUBL" ? "publ" :
+        tag === "TEXT" ? "text" :
+        tag === "NOTE" ? "note" :
+        tag === "ABBR" ? "abbr" :
+        null;
+
+      if (rec && field) {
+        rec[field] = mergeField(rec[field], value);
+
+        sourceField = field;
+      } else if (tag !== "DATA") {
+        sourceField = null;
+      }
+    }
   }
 
   finalizeNote();
@@ -1404,6 +1498,35 @@ export const parseGedcom = (raw) => {
         if (!mom.children.includes(child)) mom.children.push(child);
       }
     }
+  }
+
+  const textualSource = (rec) => {
+    if (!rec) return "";
+
+    const bits = [rec.title, rec.text, rec.auth, rec.publ, rec.note, rec.abbr]
+      .map((bit) => normalizeSpaces(bit))
+      .filter(Boolean);
+
+    return bits.filter((bit, index) => bits.indexOf(bit) === index).join(" — ");
+  };
+
+  for (const person of persons.values()) {
+    const fromRecords = (person.sourcePointers || [])
+      .map((id) => textualSource(sources.get(id)))
+      .filter(Boolean);
+
+    const citation = normalizeSpaces(person.citationText);
+    const resolved = [...fromRecords, citation].filter(Boolean).join(" — ");
+    const withoutPointers = normalizeSpaces(
+      String(person.archiveSource || "").replace(/@[^@\s]+@/g, " "),
+    );
+
+    person.archiveSource = resolved
+      ? mergeField(withoutPointers, resolved)
+      : withoutPointers;
+
+    delete person.sourcePointers;
+    delete person.citationText;
   }
 
   return Array.from(persons.values());

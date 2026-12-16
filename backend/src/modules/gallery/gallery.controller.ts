@@ -23,31 +23,15 @@ export class GalleryController {
     }
 
     @Get('gallery')
-    async listPublic() {
+    async listPublic(@Res({ passthrough: true }) res: Response) {
+        res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
         return this.galleryService.listPublic();
     }
 
-    /** Durable image stream (DB blob first, then disk) with immutable caching only on hits. */
+    /** File first, then the stored image, with a long cache on hits. */
     @Get('gallery/:id/image')
     async streamPublicImage(@Param('id', ParseIntPipe) id: number, @Res() res: Response) {
-        const item = await this.galleryService.findOne(id);
-        if (!item) {
-            throw new NotFoundException('Not found');
-        }
-
-        const stored = getStoredFilePayload(
-            item as any,
-            'image_data',
-            'image_mime_type',
-            'image_path',
-            'image/jpeg',
-            'gallery-image',
-        );
-        if (stored) {
-            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-            return res.type(stored.mimeType).send(stored.data);
-        }
-
+        const item = await this.galleryService.findImageMeta(id);
         const rawPath = String(item.image_path || '').trim();
         if (/^https?:\/\//i.test(rawPath)) {
             res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -72,6 +56,12 @@ export class GalleryController {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
             res.type(mime);
             return fs.createReadStream(filePath).pipe(res);
+        }
+
+        const stored = await this.galleryService.readImageBlob(id);
+        if (stored) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            return res.type(stored.mimeType).send(stored.data);
         }
 
         res.setHeader('Cache-Control', 'no-cache');

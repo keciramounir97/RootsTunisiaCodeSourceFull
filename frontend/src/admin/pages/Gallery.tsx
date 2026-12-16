@@ -769,11 +769,7 @@ export default function AdminGallery() {
               >
                 <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-[#24766f]/10 to-[#d9a441]/10">
                   <img
-                    src={
-                      !item.isLocalAsset && Number(item.id) > 0 && /^\d+$/.test(String(item.id))
-                        ? `${apiRoot.replace(/\/+$/, "")}/api/gallery/${item.id}/image`
-                        : resolveImageUrl(item.image_path ?? item.imagePath)
-                    }
+                    src={resolveImageUrl(item.image_path ?? item.imagePath)}
                     alt={item.title || ""}
                     loading="lazy"
                     decoding="async"
@@ -781,12 +777,16 @@ export default function AdminGallery() {
                     onError={(e) => {
                       const img = e.currentTarget;
                       const step = Number(img.dataset.fallbackStep || "0");
-                      const directUrl = resolveImageUrl(item.image_path ?? item.imagePath);
+                      const root = apiRoot.replace(/\/+$/, "");
+                      const apiUrl =
+                        !item.isLocalAsset && Number(item.id) > 0 && /^\d+$/.test(String(item.id))
+                          ? `${root}/api/gallery/${item.id}/image`
+                          : "";
                       const base = String(item.image_path ?? item.imagePath ?? "").split(/[\\/]/).pop() || "";
                       const candidates = [
-                        directUrl,
-                        base ? `${apiRoot.replace(/\/+$/, "")}/uploads/gallery/${base}` : "",
-                        base ? `${apiRoot.replace(/\/+$/, "")}/uploads/${base}` : "",
+                        apiUrl,
+                        base ? `${root}/uploads/gallery/${base}` : "",
+                        base ? `${root}/uploads/${base}` : "",
                       ].filter((u) => Boolean(u) && u !== img.src);
                       if (step < candidates.length) {
                         img.dataset.fallbackStep = String(step + 1);

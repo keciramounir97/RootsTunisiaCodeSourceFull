@@ -801,17 +801,33 @@ export default function Trees() {
   };
 
   const handleToolbarFileImported = (file: File, text: string, parsed: any[]) => {
+    // Keep the file on the canvas. The add-tree form stays closed until the user opens it.
+    loadVersion.current++;
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    autoSavePeopleRef.current = null;
+    peopleDirtyRef.current = false;
+    activeTreeIdRef.current = null;
+    setSelectedTree(null);
+    setSelectedScope(null);
     setUploadedGedcomFile(file);
     setUploadedGedcomText(text);
     setUploadedFileName(file.name);
     setGedcomCodeDraft(text);
     setSaveFormat(/\.json$/i.test(file.name) ? "gedcomx_json" :
       /\.(xml|gedx)$/i.test(file.name) ? "gedcomx_xml" : /VERS\s+7\.0/i.test(text) ? "gedcom7" : "gedcom");
-    setTreeForm((prev) => ({
-      ...prev,
+    setTreeForm({
+      title: "",
+      description: "",
+      category: "",
+      archiveSource: "",
+      documentCode: "",
+      isPublic: isAdmin,
       saveToDb: true,
-    }));
-    setTreeFormDrawerOpen(true);
+    });
+    void parsed;
   };
 
   const runAutoSave = async () => {
