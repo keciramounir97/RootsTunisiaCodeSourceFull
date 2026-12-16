@@ -19,7 +19,7 @@ export class Task extends BaseModel {
         properties: {
             id: { type: 'integer' },
             user_id: { type: 'integer' },
-            title: { type: 'string', minLength: 1, maxLength: 255 },
+            title: { type: 'string', minLength: 1 },
             status: { type: 'string', enum: ['todo', 'in_progress', 'done'] },
             priority: { type: 'string', enum: ['low', 'medium', 'high'] },
             image_url: { type: 'string', maxLength: 500 },

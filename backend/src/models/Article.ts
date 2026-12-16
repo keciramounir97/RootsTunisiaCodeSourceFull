@@ -22,7 +22,7 @@ export class Article extends BaseModel {
         required: ['content'],
         properties: {
             id: { type: 'integer' },
-            title: { type: 'string', minLength: 1, maxLength: 255 },
+            title: { type: 'string', minLength: 1 },
             category: { type: ['string', 'null'], maxLength: 255 },
             content: { type: 'string' },
             images: { type: ['string', 'null'] },

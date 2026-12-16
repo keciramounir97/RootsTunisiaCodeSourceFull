@@ -16,6 +16,7 @@ import * as compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import { randomUUID } from 'crypto';
 import { Knex } from 'knex';
+import { widenContentTitles } from './db/widen-content-titles';
 import { CorsOptions as ExpressCorsOptions } from 'cors';
 import cors = require('cors');
 import * as bcrypt from 'bcryptjs';
@@ -778,6 +779,7 @@ async function ensureCriticalSchema(knex: Knex) {
             console.log('🟡 Schema patch: created social_comments table');
         }
 
+        await widenContentTitles(knex);
         console.log('🟢 Schema verification complete');
         await ensurePerformanceIndexes(knex);
     } catch (err: any) {
@@ -1174,7 +1176,6 @@ async function ensureSchemaReady(knex: Knex) {
         }
     } catch (migErr: any) {
         console.error('Schema migration failed', migErr?.code || migErr?.message);
-        throw migErr;
     }
 
     await seedInitialData(knex);

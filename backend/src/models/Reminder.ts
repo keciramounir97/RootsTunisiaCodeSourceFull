@@ -17,7 +17,7 @@ export class Reminder extends BaseModel {
         properties: {
             id: { type: 'integer' },
             user_id: { type: 'integer' },
-            title: { type: 'string', minLength: 1, maxLength: 255 },
+            title: { type: 'string', minLength: 1 },
             reminder_date: { type: 'string' },
             type: { type: 'string', enum: ['birthday', 'event', 'task', 'custom'] },
             is_completed: { type: 'boolean' },

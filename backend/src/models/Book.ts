@@ -31,7 +31,7 @@ export class Book extends BaseModel {
         required: ['title', 'file_path'],
         properties: {
             id: { type: 'integer' },
-            title: { type: 'string', minLength: 1, maxLength: 255 },
+            title: { type: 'string', minLength: 1 },
             file_path: { type: 'string' },
             is_public: { type: 'boolean' },
         },

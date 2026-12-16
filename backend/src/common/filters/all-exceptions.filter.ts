@@ -7,6 +7,7 @@ import {
     Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { ValidationError } from 'objection';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -28,17 +29,22 @@ export class AllExceptionsFilter implements ExceptionFilter {
             rawErrorMsg.includes('ER_ACCESS_DENIED')
         );
 
+        const isValidation = exception instanceof ValidationError;
         const status = isDbFailure
             ? HttpStatus.SERVICE_UNAVAILABLE
-            : exception instanceof HttpException
-                ? exception.getStatus()
-                : HttpStatus.INTERNAL_SERVER_ERROR;
+            : isValidation
+                ? HttpStatus.BAD_REQUEST
+                : exception instanceof HttpException
+                    ? exception.getStatus()
+                    : HttpStatus.INTERNAL_SERVER_ERROR;
 
         const message = isDbFailure
             ? 'Database service is temporarily unavailable. Please try again shortly or contact support.'
-            : exception instanceof HttpException
-                ? exception.getResponse()
-                : 'Internal server error';
+            : isValidation
+                ? exception.message
+                : exception instanceof HttpException
+                    ? exception.getResponse()
+                    : 'Internal server error';
 
         // Extract message string if object
         const errorMessage = typeof message === 'object' && (message as Record<string, unknown>)?.message
@@ -50,7 +56,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         // Production: avoid logging full stack to stdout (use structured logging in production)
         const isProduction = process.env.NODE_ENV === 'production';
         const logText = `[${requestId}] HTTP ${status} - ${Array.isArray(errorMessage) ? errorMessage[0] : errorMessage}`;
-        if (!(exception instanceof HttpException) && exception instanceof Error) {
+        if (!isValidation && !(exception instanceof HttpException) && exception instanceof Error) {
             this.logger.error(`[${requestId}] UNHANDLED ${exception.constructor?.name || 'Error'}: ${exception.message}`, isProduction ? undefined : exception.stack);
         } else if (status >= 500) {
             this.logger.error(logText);

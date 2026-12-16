@@ -30,7 +30,7 @@ export class Gallery extends BaseModel {
         required: ['title', 'image_path'],
         properties: {
             id: { type: 'integer' },
-            title: { type: 'string', minLength: 1, maxLength: 255 },
+            title: { type: 'string', minLength: 1 },
             image_path: { type: 'string' },
             is_public: { type: 'boolean' },
         },

@@ -40,7 +40,7 @@ export class ArticlesService implements OnModuleInit {
         if (!exists) {
             await this.knex.schema.createTable('articles', (table) => {
                 table.increments('id').primary();
-                table.string('title', 255).nullable();
+                table.text('title').nullable();
                 table.string('category', 255).nullable();
                 table.text('content').notNullable();
                 table.integer('author_id').unsigned().nullable();
@@ -60,7 +60,7 @@ export class ArticlesService implements OnModuleInit {
             return;
         }
 
-        await this.addArticleColumn('title', (table) => table.string('title', 255).nullable());
+        await this.addArticleColumn('title', (table) => table.text('title').nullable());
         await this.addArticleColumn('category', (table) => table.string('category', 255).nullable());
         await this.addArticleColumn('author_id', (table) => table.integer('author_id').unsigned().nullable());
         await this.addArticleColumn('author_name', (table) => table.string('author_name', 255).nullable());
@@ -103,7 +103,7 @@ export class ArticlesService implements OnModuleInit {
 
     private buildTitle(rawTitle: any, rawContent: any) {
         const explicit = String(rawTitle || '').trim();
-        if (explicit) return explicit.slice(0, 255);
+        if (explicit) return explicit;
 
         const content = String(rawContent || '').replace(/\s+/g, ' ').trim();
         if (!content) return 'Heritage post';
